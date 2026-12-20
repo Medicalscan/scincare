@@ -1,0 +1,261 @@
+{
+  "version": "33.5",
+  "base": "33.4",
+  "files": [
+    {
+      "path": ".gitignore",
+      "bytes": 156,
+      "sha256": "4f3107c124aa264d17fdb54ce40ca436fc99435d644cd75ffc1ab0bb452b7902"
+    },
+    {
+      "path": "README_RU.md",
+      "bytes": 42625,
+      "sha256": "49f5304ea26a7962ef058ef44539d4c571cec7aead4d2d000d6e2b8749a71cbe"
+    },
+    {
+      "path": "app.js",
+      "bytes": 92595,
+      "sha256": "7a38994817ab8d60a017dfac030bf863f2a707c74fb33d928f3ea888cbefeb02"
+    },
+    {
+      "path": "assets/clean-cotton-1.jpg",
+      "bytes": 99085,
+      "sha256": "c2c93402903f79f914e712e0a0556d13b606a7492a71f6b6e1e0e474b10bbe20"
+    },
+    {
+      "path": "assets/clean-cotton-2.jpg",
+      "bytes": 62694,
+      "sha256": "02575207d0f844520680ece957178ae65c8601f39dbb8d8c55a3f482a04daa7f"
+    },
+    {
+      "path": "assets/clean-cotton-install.jpg",
+      "bytes": 44578,
+      "sha256": "0511800e190131cef2e222ec88c24e2517febe870faa9d95919e3add3bc21e48"
+    },
+    {
+      "path": "assets/clean-cotton-lotion.jpg",
+      "bytes": 21675,
+      "sha256": "c8dde7ecbb882175826fd323383b30ca8353eda4f9532b99e40cb727e7c7d7d8"
+    },
+    {
+      "path": "assets/clean-cotton-ring.jpg",
+      "bytes": 28774,
+      "sha256": "71ef2e352756625ac2afaab399b198aa2be733e8bf8e262b4a6f056abf7b5eb0"
+    },
+    {
+      "path": "assets/clean-dry.jpg",
+      "bytes": 56810,
+      "sha256": "b230583ed211c856e503d88fc7565f3b5da07110a945b95dc97aaa2f09301a90"
+    },
+    {
+      "path": "assets/clean-rinse-ru.jpg",
+      "bytes": 60056,
+      "sha256": "7653141975600103d6b8bc76105b87ecfd7f7d734b712d9ed4eff4387e7bf20c"
+    },
+    {
+      "path": "assets/cleaning-01-head.jpg",
+      "bytes": 223540,
+      "sha256": "7c142b61b01a061b37fe47563f3dea477b135e8538d6515e39177a2a7190f083"
+    },
+    {
+      "path": "assets/cleaning-02-ring.jpg",
+      "bytes": 84188,
+      "sha256": "3604814f422461128cb8762844fbbeaef133521154dbf44306d1b8ebdb8830dd"
+    },
+    {
+      "path": "assets/cleaning-03-wipe.jpg",
+      "bytes": 77582,
+      "sha256": "e2369672803f237db75b2e26b4e1a6716303fb97f4cf4d2f2893041e14ed5244"
+    },
+    {
+      "path": "assets/cleaning-04-dry.jpg",
+      "bytes": 83843,
+      "sha256": "81bb2b51633c0fc25f99eb647bad6d650064a6411b6fe3d17a25144c0ae9dd59"
+    },
+    {
+      "path": "assets/cleaning-05-ready.jpg",
+      "bytes": 82128,
+      "sha256": "ff9c74caee8ed6a41cae14a9fc55a2b2deb47212a1f8546be37e3fc9a62a431b"
+    },
+    {
+      "path": "assets/eye-care.jpg",
+      "bytes": 26298,
+      "sha256": "8eb35fd1656a928be157cbb528cf00530e63a08aac12acf246135664a0c54806"
+    },
+    {
+      "path": "assets/moist-flow.png",
+      "bytes": 71475,
+      "sha256": "06eaad528ae6d7fcf3fe18d30de2643c55a8fd7a13d9f8bc74a05d3d4680dab9"
+    },
+    {
+      "path": "assets/nano-clean-1.svg",
+      "bytes": 1407,
+      "sha256": "72800540f603ee257b44f65ff66266e495d99cc23b3bded1d081f2b21fbff3d4"
+    },
+    {
+      "path": "assets/nano-clean-2.svg",
+      "bytes": 1395,
+      "sha256": "dde5a2c925e87a14874346c72239f9dbe724c0c306da648ecb862aa3e476c6ad"
+    },
+    {
+      "path": "assets/nano-clean-3.svg",
+      "bytes": 1639,
+      "sha256": "3f54e3861be1802235bbefbb36641d7f8b6a79540d4ff76f0531aa4ac3eb9541"
+    },
+    {
+      "path": "assets/nano-face-1.svg",
+      "bytes": 1893,
+      "sha256": "5d5390a1df14ae7e9c605963004179906f621127d66c3b2e8b6cf78704a2b1bc"
+    },
+    {
+      "path": "assets/nano-face-2.svg",
+      "bytes": 1860,
+      "sha256": "8d6449456edc4f6b1e87d1ded3d9e58250c9ef8ca502c8c7fa7e88f017124564"
+    },
+    {
+      "path": "assets/nano-face-3.svg",
+      "bytes": 1869,
+      "sha256": "86baaacd3aeece3795875a81beec507110ea0d93ed79ee0cef6194660a759562"
+    },
+    {
+      "path": "assets/nano-face-4.svg",
+      "bytes": 1933,
+      "sha256": "e2149053b22b75d415281cc81fc6b85a781f5593039ae50fa34c5e8a3029bf89"
+    },
+    {
+      "path": "assets/nano-face-5.svg",
+      "bytes": 1879,
+      "sha256": "8bc338683326b1af967b1053d866d0dc82af825873bfbb22201ba54339d0245c"
+    },
+    {
+      "path": "assets/nano-face-6.svg",
+      "bytes": 1438,
+      "sha256": "982fb1a80ff6e2341558e1542fa1cd8ccf26c169ebbee6d0040e6710abbab56c"
+    },
+    {
+      "path": "assets/rf-1.png",
+      "bytes": 26675,
+      "sha256": "bb2df94867ad4fe5c9a56916d3404dd752fec1666a13e8b8031a8f8ef3789024"
+    },
+    {
+      "path": "assets/rf-2.png",
+      "bytes": 26518,
+      "sha256": "387a93d1829a45a8555f7d14217f9c7d240e70876ac74e5c019eb2ea3aa7b658"
+    },
+    {
+      "path": "assets/rf-3.png",
+      "bytes": 28619,
+      "sha256": "c72e0091d216bef9a60af1f0179d004d12cd357b562fbced604ab439fff59501"
+    },
+    {
+      "path": "assets/rf-4.png",
+      "bytes": 25434,
+      "sha256": "6f57981fd54e170be14fcac3180e7ee23a51c2cfe8e7a531186cd9bb7f0608ea"
+    },
+    {
+      "path": "icon-192.png",
+      "bytes": 1519,
+      "sha256": "5d5fa8fcc1fee73db3469c1259dabac48fcd28c878835ae2a75e3b2fc8d61b07"
+    },
+    {
+      "path": "icon-512.png",
+      "bytes": 4364,
+      "sha256": "e1b2a1af527d6f909598138a46be3f12fa19b08c2ab4f9ed1a80cc9d85ef0969"
+    },
+    {
+      "path": "index.html",
+      "bytes": 21327,
+      "sha256": "b685721d65ab9c2552b2af9318ef50c6d979f0398a584ed64b0d15ad22e6c95d"
+    },
+    {
+      "path": "manifest.webmanifest",
+      "bytes": 690,
+      "sha256": "f8d212eff4a4de78cfd77c215e954b1b300a8c59092748560489a0aef3b9da4c"
+    },
+    {
+      "path": "media.js",
+      "bytes": 772304,
+      "sha256": "75f42f8e2a8356a7a453b82070a823b71856698a70e573789b21373c17b0c11b"
+    },
+    {
+      "path": "model/face-api.js",
+      "bytes": 1333943,
+      "sha256": "0160f7af3a8c78cece45c7ecc765383bad74becfd438bb787cdd627b2d6f2cf6"
+    },
+    {
+      "path": "model/face_landmark_68_tiny_model-weights_manifest.json",
+      "bytes": 4806,
+      "sha256": "9a1a5dd19fd814fd5095c3cb58f8e0d3193b8c5b9a6715b30a69d559aea31ad4"
+    },
+    {
+      "path": "model/face_landmark_68_tiny_model.bin",
+      "bytes": 77224,
+      "sha256": "b98e9f2f7da76f8a6dda9741a36ed485b224b889d552de2b2c1bb16217f67bfc"
+    },
+    {
+      "path": "model/license.txt",
+      "bytes": 1067,
+      "sha256": "9a3442b79acaf4fbc7c2e07b7e2d8f84af9bb3871bf08a69d80304ab00640e9a"
+    },
+    {
+      "path": "model/licenses/FFHQ_WRINKLE_MODEL_LICENSE.txt",
+      "bytes": 2220,
+      "sha256": "48304362d24ed6df88b34fe0d86e05a74aac4d10911d6ce8ab7e8d8217b4c187"
+    },
+    {
+      "path": "model/licenses/THIRD_PARTY_CODE_MIT.txt",
+      "bytes": 2726,
+      "sha256": "4d8783335d09daf1446fc14553de3f330e55cce22d29ffcdcdd0aad46ae926e2"
+    },
+    {
+      "path": "model/tiny_face_detector_model-weights_manifest.json",
+      "bytes": 3219,
+      "sha256": "5d1af4849ac48d5b985f4a9b16010c512353ddd6fcc63d50fd0bc9e9e64296e5"
+    },
+    {
+      "path": "model/tiny_face_detector_model.bin",
+      "bytes": 193321,
+      "sha256": "b7503ce7df31039b1c43316a9b865cab6a70dd748cc602d3fa28b551503c3871"
+    },
+    {
+      "path": "skin-ai.js",
+      "bytes": 21272,
+      "sha256": "0056e9888c67a47d0bd3fc34f8dd4e39001c5193809b3a7d015f95f81c5f7458"
+    },
+    {
+      "path": "skin-vision.js",
+      "bytes": 11503,
+      "sha256": "420f14cb80ebb8ed77acba118921232e26ceb0abd90b8b69fffdabd23075452a"
+    },
+    {
+      "path": "skin.js",
+      "bytes": 57282,
+      "sha256": "ccd3acd178c0607e97d1216cbc16faf2ad8a28785ffafca5999e894a4cfb3845"
+    },
+    {
+      "path": "styles.css",
+      "bytes": 37534,
+      "sha256": "9047b0e56234e5ab8172218943a99fab4f23e8573a851496902460e72afac6ca"
+    },
+    {
+      "path": "sw.js",
+      "bytes": 3691,
+      "sha256": "775f6197ac1d7278136105ae418157720bf06dc1afa79d7a0a7e997d877ae54c"
+    },
+    {
+      "path": "tools/README_RU.md",
+      "bytes": 9197,
+      "sha256": "befef72888c952b1c0805ce3d1d790b181a9e5a554b61eb5c6743e5b65c3fa68"
+    },
+    {
+      "path": "tools/prepare_ffhq_wrinkle_model.py",
+      "bytes": 18017,
+      "sha256": "1772962e6a939d67aa6a438345affa648c91baf06d8b0981d5a813fa6b726e51"
+    },
+    {
+      "path": "tools/prepare_model_windows.bat",
+      "bytes": 3063,
+      "sha256": "1ef7a2efcc1fcbf3cd9f4d827998e8bddc2a87955a15c8d049efd43b941039d8"
+    }
+  ]
+}

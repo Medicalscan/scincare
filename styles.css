@@ -152,7 +152,7 @@ dialog{color:var(--ink)}.app-dialog{width:min(620px,calc(100vw - 18px));max-widt
 @media(max-width:370px){#skin .skModelButtons{grid-template-columns:1fr}}
 
 
-/* v33.4 · more visible AI maps and human-readable explanations */
+/* v33.5 · more visible AI maps and human-readable explanations */
 #skin .skOverlayLegend{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border:1px solid #ff54c8aa;border-radius:12px;background:#401a36;margin:8px 0 12px;color:#ffe9f7;font-size:12px;line-height:1.45}
 #skin .skOverlayLegend i{display:block;flex:0 0 16px;width:16px;height:16px;border-radius:5px;background:#ff00aa;border:2px solid #fff;box-shadow:0 0 0 1px #3b0d30;margin-top:1px}
 #skin .skPlainResult{padding:12px 13px;border:1px solid #ff54c866;border-radius:13px;background:linear-gradient(120deg,#4a173b,#2a1c24);margin:10px 0}

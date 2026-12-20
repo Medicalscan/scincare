@@ -301,6 +301,7 @@ function renderVisionSignals(r,t){
  }).join('');
  const zoneNames={forehead:'Лоб',underLeft:'Под левым глазом',underRight:'Под правым глазом',cheekLeft:'Левая щека',cheekRight:'Правая щека',nose:'Нос',chin:'Подбородок',crowFeetLeft:'Гусиная лапка · слева',crowFeetRight:'Гусиная лапка · справа',glabella:'Межбровье',nasolabialLeft:'Носогубная зона · слева',nasolabialRight:'Носогубная зона · справа'};
  const zoneRows=Object.entries(f.regions||{}).map(([name,z])=>{
+  if(!z||typeof z!=='object')return '';
   const micro=Number.isFinite(z.microLinePct)?`${z.microLinePct.toFixed(1).replace('.',',')} из 100`: '—';
   const texture=Number.isFinite(z.edgeDensityPct)?`${z.edgeDensityPct.toFixed(1).replace('.',',')} из 100`: '—';
   return `<div class="skZoneRow"><b>${zoneNames[name]||name}</b><span>Тонкие детали: ${micro} · границы текстуры: ${texture}</span></div>`;
@@ -318,16 +319,16 @@ function renderWrinkleModel(r,t){
  const previous=t&&t.wrinkleAI&&t.wrinkleAI.ready&&qualityComparable(r,t)?t.wrinkleAI:null;
  const sorted=Object.entries(a.regions||{}).sort((x,y)=>(Number(y[1]?.segmentedPixelPct)||0)-(Number(x[1]?.segmentedPixelPct)||0));
  const rows=sorted.map(([key,v])=>{
-  const old=previous&&previous.regions&&previous.regions[key]?previous.regions[key].segmentedPixelPct:null;
+  const old=previous&&previous.regions&&previous.regions[key]&&Number.isFinite(previous.regions[key].segmentedPixelPct)?previous.regions[key].segmentedPixelPct:null;
   const delta=Number.isFinite(old)&&Number.isFinite(v.segmentedPixelPct)?` · изменение ${v.segmentedPixelPct-old>0?'+':''}${(v.segmentedPixelPct-old).toFixed(1).replace('.',',')} п.п.`:'';
-  const pct=Number.isFinite(v.segmentedPixelPct)?Math.max(0,Math.min(100,v.segmentedPixelPct)):0;
-  const shown=Number.isFinite(v.segmentedPixelPct)?`${pct.toFixed(1).replace('.',',')} из 100 пикселей`:'нет данных';
+  const pct=v&&Number.isFinite(v.segmentedPixelPct)?Math.max(0,Math.min(100,v.segmentedPixelPct)):0;
+  const shown=v&&Number.isFinite(v.segmentedPixelPct)?`${pct.toFixed(1).replace('.',',')}% пикселей зоны`:'нет данных';
   return `<div class="skModelZone"><div class="skModelZoneTop"><b>${names[key]||key}</b><span>${shown}${delta}</span></div><div class="skSignalTrack"><i style="width:${pct}%"></i></div></div>`;
  }).join('');
  const overlay=a.overlayUrl?`<div class="skModelImage"><img src="${r.photo}" alt="Выровненное фото лица"><img id="skAIOverlay" src="${a.overlayUrl}" alt="Контрастная фуксиевая подсветка пикселей, выделенных нейросетью"></div><button type="button" class="skOverlayToggle" id="skToggleOverlay">Скрыть подсветку</button><div class="skOverlayLegend"><i aria-hidden="true"></i><span>Яркая фуксия и светлый контур — участки, которые нейросеть отметила как возможные морщиноподобные структуры.</span></div>`:'';
  const fallbackNotes=Array.isArray(a.fallbackNotes)?a.fallbackNotes.map(x=>String(x).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))).join(' · '):'';
  const total=Number.isFinite(a.segmentedPixelPct)?Math.max(0,Math.min(100,a.segmentedPixelPct)):0;
- return `<section class="skRecommendations skModelResult"><h3>Что подсветила нейросеть</h3><p class="skFine">Посмотри на ярко-розовую карту. Она показывает пиксели, которые модель сочла похожими на морщиноподобные детали. Это не точные контуры морщин и не оценка их глубины или выраженности.</p>${overlay}<div class="skPlainResult"><b>На всём лице отмечено примерно ${total.toFixed(1).replace('.',',')} из 100 пикселей</b><span>Речь о доле пикселей внутри маски лица, а не о проценте кожи с морщинами.</span></div><h3>Какие зоны модель отметила чаще</h3><p class="skFine">Список расположен от большей доли подсветки к меньшей. Он помогает ориентироваться на этом снимке, но не показывает, где морщины глубже.</p><div class="skModelZoneList">${rows}</div><div class="skReadNote"><b>Важно понимать</b><p>Модель может подсвечивать не только морщинки, но и поры, складки мимики, волоски, тени, макияж и шум камеры. «Гусиные лапки», лоб и носогубные зоны здесь — области фотографии, а не отдельные распознанные классы.</p><p>Чтобы сравнивать снимки, используй одинаковые освещение, расстояние, ракурс и выражение лица.</p></div><details class="skModelDetails"><summary>Технические сведения (можно не открывать)</summary><p>Модели: ${a.modelTitle}. Время: ${Number(a.inferenceMs||0)} мс; BiSeNet ${Number(a.parserMs||0)} мс; U-Net ${Number(a.wrinkleMs||0)} мс.</p><p>Исполнители: ${a.backendLabel||'ONNX Runtime'}; порядок проверки: ${a.backendPlan||'автоматический выбор'}. ${fallbackNotes?'Резервный переход: '+fallbackNotes+'.':''}</p><p>Опубликованный validation IoU исходной модели: ${a.validationIoU}. Лицензия весов: ${a.modelLicense}. ${a.note||''}</p></details></section>`;
+ return `<section class="skRecommendations skModelResult"><h3>Что подсветила нейросеть</h3><p class="skFine">Посмотри на ярко-розовую карту. Она показывает пиксели, которые модель сочла похожими на морщиноподобные детали. Это не точные контуры морщин и не оценка их глубины или выраженности.</p>${overlay}<div class="skPlainResult"><b>На всём лице отмечено примерно ${total.toFixed(1).replace('.',',')}% пикселей</b><span>Речь о доле пикселей внутри маски лица, а не о проценте кожи с морщинами.</span></div><h3>Какие зоны модель отметила чаще</h3><p class="skFine">Список расположен от большей доли подсветки к меньшей. Он помогает ориентироваться на этом снимке, но не показывает, где морщины глубже.</p><div class="skModelZoneList">${rows}</div><div class="skReadNote"><b>Важно понимать</b><p>Модель может подсвечивать не только морщинки, но и поры, складки мимики, волоски, тени, макияж и шум камеры. «Гусиные лапки», лоб и носогубные зоны здесь — области фотографии, а не отдельные распознанные классы.</p><p>Чтобы сравнивать снимки, используй одинаковые освещение, расстояние, ракурс и выражение лица.</p></div><details class="skModelDetails"><summary>Технические сведения (можно не открывать)</summary><p>Модели: ${a.modelTitle}. Время: ${Number(a.inferenceMs||0)} мс; BiSeNet ${Number(a.parserMs||0)} мс; U-Net ${Number(a.wrinkleMs||0)} мс.</p><p>Исполнители: ${a.backendLabel||'ONNX Runtime'}; порядок проверки: ${a.backendPlan||'автоматический выбор'}. ${fallbackNotes?'Резервный переход: '+fallbackNotes+'.':''}</p><p>Опубликованный validation IoU исходной модели: ${a.validationIoU}. Лицензия весов: ${a.modelLicense}. ${a.note||''}</p></details></section>`;
 }
 function renderRec(r,t){
  const recs=buildRecommendations(r,t);
@@ -395,13 +396,27 @@ el('skinStart').onclick=async()=>{
 };
 el('skClose').onclick=()=>modal.close();
 modal.onclose=()=>{session++;rows=[];view.replaceChildren();history.replaceChildren();status.textContent='';el('skPick').hidden=false;};
+function safeText(value){return String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
+function showAnalysisError(error){
+ const message=error&&error.message?error.message:'Не удалось завершить обработку изображения.';
+ page(`<section class="skRecommendations"><h3>Не удалось завершить анализ</h3><p class="skFine">Приложение сохранило основную часть экрана и не закрыло раздел анализа. Проверь, что фото чёткое, лицо анфас и на устройстве достаточно свободной памяти.</p><p class="skFine"><b>Сообщение:</b> ${safeText(message.slice(0,500))}</p><div class="skPair"><button class="skGold" id="skRetryPhoto" type="button">Выбрать другое фото</button><button id="skBackSafe" type="button">На главную</button></div></section>`);
+ el('skRetryPhoto').onclick=()=>el('skFile').click();
+ el('skBackSafe').onclick=home;
+}
+function showMinimalResult(record,error){
+ page(`<h3>Фото обработано</h3><div class="skModelImage"><img src="${record&&record.photo?record.photo:''}" alt="Обработанная фотография"></div><section class="skRecommendations"><h3>Основной анализ завершён</h3><p class="skFine">Не удалось отобразить все карточки результатов. Снимок обработан, но подробная визуализация временно скрыта, чтобы приложение не возвращало тебя на главную.</p><p class="skFine">Техническое сообщение: ${safeText(error&&error.message?error.message:'ошибка отображения результата').slice(0,400)}</p><button class="skGold" id="skBackSafe" type="button">Вернуться к анализу кожи</button></section>`);
+ el('skBackSafe').onclick=home;
+}
 for(const [button,input] of [['skCamera','skShot'],['skAlbum','skFile']]){
  el(button).onclick=()=>el(input).click();
  el(input).onchange=async e=>{
   const file=e.target.files[0];if(!file)return;e.target.value='';const token=++session;
   page('<h3>Обрабатываю фото локально на устройстве…</h3>');history.replaceChildren();el('skPick').hidden=true;
-  try{const r=await scan(file);if(session===token)result(r,false);}
-  catch(err){if(session===token){home();status.textContent=err.friendly?err.message:'Локальная модель не запустилась. Открой приложение онлайн один раз для загрузки файлов и повтори попытку.';status.scrollIntoView({block:'center'});}}
+  try{
+   const record=await scan(file);
+   if(session===token){try{result(record,false);}catch(renderError){if(session===token)showMinimalResult(record,renderError);}}
+  }
+  catch(err){if(session===token)showAnalysisError(err);}
   finally{if(session===token)el('skPick').hidden=false;}
  };
 }

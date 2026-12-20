@@ -290,57 +290,62 @@
   }
 
   function makeOverlay(canvas, probabilities, faceMask) {
+    // Build a compact overlay directly at 320×320. This avoids an additional
+    // 512×512 mask buffer and a second full-size canvas on memory-limited iPhones.
+    const OUT = 320;
     const out = document.createElement('canvas');
-    out.width = SIZE;
-    out.height = SIZE;
-    const ctx = out.getContext('2d');
-    const image = ctx.createImageData(SIZE, SIZE);
-    const marked = new Uint8Array(SIZE * SIZE);
+    out.width = OUT;
+    out.height = OUT;
+    const ctx = out.getContext('2d', { willReadFrequently: true });
+    if (!ctx) throw new Error('Не удалось создать графический слой подсветки.');
+    const image = ctx.createImageData(OUT, OUT);
+    const sourceIndex = (x, y) => {
+      const sx = Math.min(SIZE - 1, Math.max(0, Math.floor((x + 0.5) * SIZE / OUT)));
+      const sy = Math.min(SIZE - 1, Math.max(0, Math.floor((y + 0.5) * SIZE / OUT)));
+      return sy * SIZE + sx;
+    };
+    const markedAt = (x, y) => {
+      if (x < 0 || y < 0 || x >= OUT || y >= OUT) return false;
+      const i = sourceIndex(x, y);
+      return !!faceMask[i] && probabilities[i] >= THRESHOLD;
+    };
 
-    // First build a binary mask. The overlay uses saturated fuchsia rather than
-    // a muted skin-like peach, so it remains visible on both light and dark skin.
-    for (let i = 0; i < marked.length; i++) {
-      marked[i] = faceMask[i] && probabilities[i] >= THRESHOLD ? 1 : 0;
-    }
+    for (let y = 0; y < OUT; y++) {
+      for (let x = 0; x < OUT; x++) {
+        const i = sourceIndex(x, y);
+        if (!faceMask[i]) continue;
+        const current = probabilities[i] >= THRESHOLD;
+        const left = markedAt(x - 1, y);
+        const right = markedAt(x + 1, y);
+        const up = markedAt(x, y - 1);
+        const down = markedAt(x, y + 1);
+        const neighbor = left || right || up || down;
+        const boundary = current && !(left && right && up && down);
+        const at = (y * OUT + x) * 4;
 
-    for (let y = 1; y < SIZE - 1; y++) {
-      for (let x = 1; x < SIZE - 1; x++) {
-        const i = y * SIZE + x;
-        const at = i * 4;
-        const isMarked = marked[i] === 1;
-        const nearMarked = marked[i - 1] || marked[i + 1] || marked[i - SIZE] || marked[i + SIZE];
-        const boundary = isMarked && (!marked[i - 1] || !marked[i + 1] || !marked[i - SIZE] || !marked[i + SIZE]);
-
-        if (isMarked) {
+        if (current) {
           if (boundary) {
-            // Bright inner contour: makes even thin/fragmented detections easy to see.
             image.data[at] = 255;
             image.data[at + 1] = 255;
             image.data[at + 2] = 255;
-            image.data[at + 3] = 250;
+            image.data[at + 3] = 245;
           } else {
-            const strength = Math.min(1, Math.max(0, (probabilities[i] - THRESHOLD) * 2));
             image.data[at] = 255;
             image.data[at + 1] = 0;
             image.data[at + 2] = 170;
-            image.data[at + 3] = Math.round(205 + 45 * strength);
+            image.data[at + 3] = 220;
           }
-        } else if (faceMask[i] && nearMarked) {
-          // Dark outer contour gives the bright mask a clear edge against highlights.
+        } else if (neighbor) {
           image.data[at] = 45;
           image.data[at + 1] = 12;
           image.data[at + 2] = 38;
-          image.data[at + 3] = 230;
+          image.data[at + 3] = 225;
         }
       }
     }
 
     ctx.putImageData(image, 0, 0);
-    const scaled = document.createElement('canvas');
-    scaled.width = canvas.width;
-    scaled.height = canvas.height;
-    scaled.getContext('2d').drawImage(out, 0, 0, scaled.width, scaled.height);
-    return scaled.toDataURL('image/png');
+    return out.toDataURL('image/png');
   }
 
   function summarizeZones(probabilities, faceMask, zones, width, height) {
