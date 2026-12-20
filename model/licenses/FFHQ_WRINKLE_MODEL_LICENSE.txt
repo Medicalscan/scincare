@@ -1,0 +1,41 @@
+FFHQ-Wrinkle pretrained weights — licensing and attribution
+
+Model repository: https://huggingface.co/rmsandu/ffhq-wrinkle-unet
+Author: Raluca-Maria Sandu
+License listed by the model repository: Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International (CC BY-NC-SA 4.0)
+
+Files used by the local preparation script:
+- wrinkle_model.safetensors (289 MB), SHA-256:
+  a28cc882be83fe7cf34d4c29a1236ecb6673bd8c423adab78872eb51c966e886
+- face_segmentation.safetensors (53.3 MB), SHA-256:
+  efbeef18830ea26408b886680da424a15ba1d2e65aca38e1525f281afcc2f504
+
+The prepared ONNX files are converted/derived model artifacts and retain the
+non-commercial and share-alike obligations of the original weights. Do not use
+these weights or converted files commercially. Provide attribution, link to the
+license, identify modifications, and make adapted model files available under
+the same CC BY-NC-SA 4.0 terms when sharing them.
+
+Required model citation:
+Sandu, Raluca-Maria (2025). Segmentation of Fine Facial Wrinkles with U-Net.
+https://rmsandu.net/blog/2025-04-18-wrinkle-segmentation.html
+
+Underlying method/dataset paper:
+Moon, Junho; Chung, Haejun; Jang, Ikbeom (2024). Facial Wrinkle Segmentation
+for Cosmetic Dermatology: Pretraining with Texture Map-Based Weak Supervision.
+https://arxiv.org/abs/2408.10060
+
+The upstream model card reports a best validation IoU of 0.3254. The project
+uses a U-Net with a ResNet50 encoder and attention gates; input images are
+512x512 RGB with ImageNet normalization. The upstream demo first applies a
+BiSeNet face-parsing mask, then runs the wrinkle model.
+
+Important limitations: this is an experimental research model, not a medical
+device and not for clinical decision-making. Performance across different
+skin tones, ages, camera models, lighting conditions, facial expressions and
+fine periorbital wrinkles is not established by independent testing. The model
+produces a generic wrinkle-like pixel mask. It does not classify crow's feet as
+a separate semantic class, distinguish dynamic from static lines, measure
+wrinkle depth, hydration, collagen, elasticity, or diagnose skin disease.
+
+This personal PWA uses the model for non-commercial, on-device exploration only.
