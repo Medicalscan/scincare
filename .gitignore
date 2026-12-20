@@ -1,0 +1,7 @@
+# Large, user-generated research model files and Python build environment
+.model-export-venv/
+tools/checkpoints/
+model-local/
+*.onnx
+__pycache__/
+*.py[cod]

@@ -104,6 +104,16 @@ async function scan(file){
  const global=regionStats(ctx,[90,90,300,330]);
  const skinFeatures=window.SkinVision?await window.SkinVision.analyse(ctx,ZONES):null;
  if(skinFeatures)skinFeatures.faceDetectorBackend=faceBackend;
+ let wrinkleAI={ready:false,reason:'Специализированная модель ещё не импортирована. Для неё требуются два ONNX-файла: BiSeNet face parsing и FFHQ-Wrinkle Attention U-Net. Базовые локальные GPU-показатели работают независимо.'};
+ if(window.SkinAI){
+  const modelStatus=await window.SkinAI.getStatus();
+  if(modelStatus.installed){
+   try{wrinkleAI=await window.SkinAI.analyse(canvas,ZONES);}
+   catch(error){wrinkleAI={ready:false,reason:error&&error.message?error.message:'Не удалось запустить экспериментальную модель.'};}
+  }else if(modelStatus.parser||modelStatus.wrinkle){
+   wrinkleAI.reason=`Импортирована только часть комплекта. BiSeNet: ${modelStatus.parser?'готова':'не установлена'}; U-Net: ${modelStatus.wrinkle?'готова':'не установлена'}. Для сегментации нужны обе модели.`;
+  }
+ }
  const warnings=[];
  if(global.meanL<34||global.meanL>88||global.clipped>.08)warnings.push('Экспозиция далека от подходящей: повтори снимок при мягком равномерном свете.');
  if(Math.abs(cheekL.meanL-cheekR.meanL)>9)warnings.push('Освещение щёк заметно различается слева и справа. Сравнение тона будет менее надёжным.');
@@ -121,7 +131,7 @@ async function scan(file){
   photoQuality:{brightness:global.meanL,sharpness:global.microContrast,clipped:global.clipped,faceScale:d/Math.min(src.width,src.height),sourceAspect:src.width/src.height},
  skinFeatures
  };
- return {id:Date.now(),photo:canvas.toDataURL('image/jpeg',.91),warnings,metrics,regions,analysisVersion:4,profileAtScan:JSON.parse(JSON.stringify(profile))};
+ return {id:Date.now(),photo:canvas.toDataURL('image/jpeg',.91),warnings,metrics,regions,wrinkleAI,analysisVersion:6,profileAtScan:JSON.parse(JSON.stringify(profile))};
 }
 function metricValue(r,key){
  if(r.metrics&&!Array.isArray(r.metrics)&&Number.isFinite(r.metrics[key]))return r.metrics[key];
@@ -133,6 +143,43 @@ function historyList(){
  rows.forEach(r=>{const b=document.createElement('button');b.type='button';b.className='skRow';const img=document.createElement('img');img.alt='';img.src=r.photo;const span=document.createElement('span');span.textContent='Открыть ›';b.append(img,document.createTextNode(date(r)),span);b.onclick=()=>result(r,true);history.append(b);});
 }
 function page(html){view.innerHTML=html;status.textContent='';modal.scrollTop=0;historyList();}
+function modelPanelMarkup(){
+ return `<section class="skModelPanel"><h3>Экспериментальная нейросеть морщин</h3><p class="skFine">Используются две отдельные исследовательские модели: BiSeNet выделяет область лица, а Attention U-Net сегментирует пиксели-кандидаты на морщины. Подготовка выполняется на Windows; ONNX-файлы импортируются в этот браузер и хранятся локально. Для работы модели нужен интернет только при первой загрузке ONNX Runtime.</p><div id="skModelState" class="skModelState">Проверяю наличие моделей…</div><div class="skModelImportRow"><input hidden id="skParserFile" type="file" accept=".onnx,application/onnx"><button type="button" class="skGold" id="skParserImport">Импортировать BiSeNet · разметка лица</button></div><div class="skModelImportRow"><input hidden id="skWrinkleFile" type="file" accept=".onnx,application/onnx"><button type="button" class="skGold" id="skWrinkleImport">Импортировать U-Net · морщины</button></div><div class="skModelButtons"><button type="button" id="skModelRemove" hidden>Удалить обе модели</button></div><p class="skFine" id="skModelMessage" role="status"></p><details class="skModelDetails"><summary>Лицензия и ограничения</summary><p>Весовые файлы FFHQ-Wrinkle распространяются по CC BY-NC-SA 4.0: только некоммерческое использование, атрибуция и ShareAlike. В карточке модели опубликован validation IoU 0,3254. Это исследовательская модель, не медицинское устройство. Она не устанавливает тип морщины, глубину или клиническую выраженность. Область «гусиных лапок» задаёт геометрия лица, а не отдельный класс нейросети.</p><p>Модели весят сотни мегабайт. iOS может ограничивать хранилище и память вкладки; если анализ завершится ошибкой нехватки памяти, удали модели и используй базовый локальный WebGPU-анализ.</p></details></section>`;
+}
+function bindModelPanel(){
+ const state=el('skModelState'),message=el('skModelMessage'),parserFile=el('skParserFile'),wrinkleFile=el('skWrinkleFile'),parserButton=el('skParserImport'),wrinkleButton=el('skWrinkleImport'),removeButton=el('skModelRemove');
+ if(!state||!window.SkinAI)return;
+ const fmt=x=>x?`${x.name} · ${(x.bytes/1048576).toFixed(1)} МБ`:'не импортирована';
+ const refresh=async()=>{
+  const q=await window.SkinAI.getStatus();
+  state.textContent=`BiSeNet: ${fmt(q.parser)}\nU-Net: ${fmt(q.wrinkle)}\n${q.installed?'Обе модели установлены · готовы к запуску':'Для нейросетевого анализа импортируй оба ONNX-файла.'}`;
+  removeButton.hidden=!(q.parser||q.wrinkle);
+ };
+ const importOne=(fileInput,button,kind)=>{
+  button.onclick=()=>fileInput.click();
+  fileInput.onchange=async()=>{
+   const f=fileInput.files&&fileInput.files[0];fileInput.value='';if(!f)return;
+   parserButton.disabled=wrinkleButton.disabled=true;
+   message.textContent=`Сохраняю ${kind==='parser'?'BiSeNet':'U-Net'} в локальное хранилище iPhone…`;
+   try{
+    const q=await window.SkinAI.importModel(f,kind);
+    message.textContent=`Файл сохранён. ${q.installed?'Обе модели установлены. Следующий анализ запустит нейросеть.':'Осталось импортировать вторую модель.'}`;
+    await refresh();
+   }catch(e){message.textContent=e&&e.message?e.message:'Не удалось сохранить модель.';}
+   finally{parserButton.disabled=wrinkleButton.disabled=false;}
+  };
+ };
+ importOne(parserFile,parserButton,'parser');
+ importOne(wrinkleFile,wrinkleButton,'wrinkle');
+ refresh();
+ removeButton.onclick=async()=>{
+  if(!confirm('Удалить обе ONNX-модели из локального хранилища этого браузера?'))return;
+  removeButton.disabled=true;
+  try{await window.SkinAI.removeModels();message.textContent='Обе модели удалены. Фото и фотодневник не затронуты.';await refresh();}
+  catch(e){message.textContent=e.message||'Не удалось удалить модели.';}
+  finally{removeButton.disabled=false;}
+ };
+}
 function profileMarkup(){
  return `<details class="skProfile" id="skProfile" open><summary>Профиль кожи для персональных рекомендаций</summary>
  <label class="skField">Какой у тебя тип кожи?<select id="skSkinType"><option value="unknown">Пока не знаю</option><option value="normal">Нормальная</option><option value="combination">Комбинированная</option><option value="dry">Сухая</option><option value="oily">Жирная</option></select></label>
@@ -160,7 +207,17 @@ function timelineBaseline(current,horizon){
  return {target,record:candidates[0]?.record||null,distance:candidates[0]?.distance??null};
 }
 function timelineSignalDelta(current,baseline,key){
- const get=r=>key==='toneVariation'?r.metrics[key]:r.metrics.skinFeatures?.[key];
+ const modelValue=(r,k)=>{
+  const a=r.wrinkleAI;if(!a||!a.ready||!a.regions)return null;
+  const pct=n=>Number.isFinite(a.regions[n]?.segmentedPixelPct)?a.regions[n].segmentedPixelPct:null;
+  if(k==='wrinkleMaskPct')return Number.isFinite(a.segmentedPixelPct)?a.segmentedPixelPct:null;
+  if(k==='wrinkleCrowFeetPct'){const v=[pct('crowFeetLeft'),pct('crowFeetRight')].filter(Number.isFinite);return v.length?v.reduce((x,y)=>x+y,0)/v.length:null;}
+  if(k==='wrinkleForeheadPct')return pct('forehead');
+  if(k==='wrinkleGlabellaPct')return pct('glabella');
+  if(k==='wrinkleNasolabialPct'){const v=[pct('nasolabialLeft'),pct('nasolabialRight')].filter(Number.isFinite);return v.length?v.reduce((x,y)=>x+y,0)/v.length:null;}
+  return null;
+ };
+ const get=r=>key==='toneVariation'?r.metrics[key]:key.startsWith('wrinkle')?modelValue(r,key):r.metrics.skinFeatures?.[key];
  const a=get(current),b=get(baseline);return Number.isFinite(a)&&Number.isFinite(b)?a-b:null;
 }
 function timelineMarkup(){
@@ -171,7 +228,8 @@ function timelineMarkup(){
   if(!base)return `<article class="skTimelineCard"><div class="skTimelineTop"><b>${h.label}</b><span>Нет снимка</span></div><p>Нужен снимок примерно ${target.toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'})} (допуск ±${h.windowDays} дн.).</p></article>`;
   const comparable=qualityComparable(current,base),off=Math.round((base.id-target.getTime())/86400000);
   if(!comparable)return `<article class="skTimelineCard"><div class="skTimelineTop"><b>${h.label}</b><span>Сравнение ограничено</span></div><p>Найден снимок ${date(base)}, но свет, резкость или масштаб лица отличаются. Количественные изменения не показываются.</p><button type="button" class="skTimelineOpen" data-snapshot="${base.id}">Открыть фотографии</button></article>`;
-  const defs=[['toneVariation','Неоднородность тона','ед.'],['crowFeetLinePct','Линейные структуры у глаз','% пикселей'],['foreheadLinePct','Линейные структуры на лбу','% пикселей'],['cheekTextureEdgePct','Текстурные края щёк','% пикселей']];
+  const defs=[['toneVariation','Неоднородность тона','ед.'],['crowFeetLinePct','Линейные структуры у глаз','% сигнала'],['foreheadLinePct','Линейные структуры на лбу','% сигнала'],['cheekTextureEdgePct','Текстурные края щёк','% сигнала']];
+  if(current.wrinkleAI?.ready&&base.wrinkleAI?.ready){defs.push(['wrinkleMaskPct','Нейросетевая маска · лицо','п.п.'],['wrinkleCrowFeetPct','Нейросетевая маска · наружные зоны глаз','п.п.'],['wrinkleForeheadPct','Нейросетевая маска · лоб','п.п.'],['wrinkleGlabellaPct','Нейросетевая маска · межбровье','п.п.'],['wrinkleNasolabialPct','Нейросетевая маска · носогубные зоны','п.п.']);}
   const values=defs.map(([key,label,unit])=>{const delta=timelineSignalDelta(current,base,key);if(delta===null)return '';return `<li><span>${label}</span><b>${delta>0?'+':''}${delta.toFixed(2)} ${unit}</b></li>`;}).join('');
   return `<article class="skTimelineCard"><div class="skTimelineTop"><b>${h.label}</b><span>Сопоставимость пройдена</span></div><p>Базовый снимок: ${date(base)}${off?` · отклонение от срока ${off>0?'+':''}${off} дн.`:''}</p><ul>${values||'<li>Нет общих измерений.</li>'}</ul><button type="button" class="skTimelineOpen" data-snapshot="${base.id}">Посмотреть сравнение</button></article>`;
  }).join('');
@@ -188,10 +246,11 @@ function home(){
  page(`<div class="skIntro"><svg viewBox="0 0 140 144" fill="none" stroke="#dfbd99" stroke-width="1.7" stroke-linecap="round"><path d="M8 36V14H31M109 14H132V36M8 108V130H31M109 130H132V108"/><path d="M70 10C21 10 20 61 34 100Q51 133 70 134Q89 133 106 100C120 61 119 10 70 10Z"/><path d="M40 57q10-6 21 0m18 0q11-6 21 0M41 66q10 8 20 0m18 0q10 8 20 0M70 70l-4 17 7 1m-15 16q12 7 24 0"/><path d="M17 79h106" stroke-dasharray="2 5"/><g fill="#e1c4a4"><circle cx="41" cy="79" r="3"/><circle cx="99" cy="79" r="3"/></g></svg><strong>Снимок анфас</strong></div>
  <p>Посмотри прямо в камеру, расслабь лицо. Сними очки и отключи фильтры. Для сравнения используй одинаковое расстояние, мягкий свет и одинаковое выражение лица.</p>
  ${profileMarkup()}
+ ${modelPanelMarkup()}
  <h3>Что анализирует приложение</h3><div class="skFeatureList"><div><b>Микролинии и морщинки</b><span>Кандидаты тонких линейных структур на нескольких масштабах.</span></div><div><b>Гусиные лапки</b><span>Отдельные зоны слева и справа от внешних уголков глаз.</span></div><div><b>Тон лица</b><span>Неоднородность яркости и цветовые различия на щеках и лбу.</span></div><div><b>Текстура</b><span>Локальные границы и микрорельеф на участках щёк.</span></div><div><b>Зоны лица</b><span>Лоб, межбровье, область глаз, носогубные участки и подбородок.</span></div><div><b>Динамика</b><span>Сравнение снимков через 1, 3 и 6 месяцев при сходных условиях.</span></div></div>
  <p class="skFine">Тип кожи и задачи указываются тобой, а не угадываются по фотографии. Фото не позволяет достоверно измерить увлажнённость, жирность, эластичность, глубину морщин, коллаген или размер пор. Это не медицинская диагностика.</p>
  ${timelineMarkup()}`);
- bindProfile();bindTimeline();
+ bindProfile();bindTimeline();bindModelPanel();
 }
 function buildRecommendations(r,t){
  const out=[],goals=profile.goals,skin=profile.skinType,sensitive=profile.sensitivity==='high';
@@ -201,6 +260,7 @@ function buildRecommendations(r,t){
  else if(skin==='normal')out.push(['Базовый уход','Сохраняй простую регулярную схему: мягкое очищение, увлажнение и ежедневная защита от солнца.']);
  else out.push(['Базовый уход','Начни с простой базовой схемы: мягкое очищение, подходящий увлажняющий крем и ежедневная защита от солнца.']);
  if(goals.includes('lines')){out.push(['Мелкие морщины','Главная ежедневная мера — солнцезащита широкого спектра SPF 30 или выше. Увлажняющий крем может временно сделать мелкие линии менее заметными. Фото не измеряет глубину морщин.']);const f=r.metrics?.skinFeatures;if(f&&Number.isFinite(f.crowFeetLinePct))out.push(['Область гусиных лапок',`В боковых зонах вокруг глаз найдено ${f.crowFeetLinePct.toFixed(2)}% пикселей с линейным откликом. Это повод внимательно сравнивать одинаково снятые фото, а не доказательство выраженности морщин. Не наноси активные средства близко к глазам, если это не разрешено инструкцией производителя.`]);}
+ if(goals.includes('lines')&&r.wrinkleAI?.ready){const v=[r.wrinkleAI.regions?.crowFeetLeft?.segmentedPixelPct,r.wrinkleAI.regions?.crowFeetRight?.segmentedPixelPct].filter(Number.isFinite);if(v.length){const eye=v.reduce((a,b)=>a+b,0)/v.length;out.push(['Нейросетевое наблюдение · область глаз',`В двух боковых зонах вокруг глаз доля пикселей, выделенных исследовательской моделью, составляет в среднем ${eye.toFixed(2)}%. Это техническая характеристика маски, не оценка выраженности морщин. Сохрани снимок как исходную точку и повтори фото при том же освещении через 1–3 месяца. Не меняй интенсивность процедур только по этому числу.`]);}}
  if(goals.includes('hydration'))out.push(['Сухость и стянутость','Оценивай этот пункт по ощущениям, а не по фото. После мягкого очищения наноси увлажняющий крем; при стойком шелушении или жжении сократи число активных средств.']);
  if(goals.includes('tone'))out.push(['Неравномерный тон','Ежедневно используй SPF 30+ и избегай намеренного загара. Не добавляй сразу несколько осветляющих активов; новые средства вводи по одному и прекращай при раздражении.']);
  if(goals.includes('redness'))out.push(['Покраснение и реактивность','Предпочитай средства без отдушек и простую формулу. Избегай скрабов и агрессивного сочетания активов. Стойкое покраснение, боль или воспаление стоит обсудить с дерматологом.']);
@@ -239,6 +299,24 @@ function renderVisionSignals(r,t){
  const engine=f.backend==='webgpu'?'WebGPU · вычисления на GPU':`Резервный режим CPU${f.faceDetectorBackend==='webgl'?' · распознавание лица на WebGL':''}`;
  return `<section class="skRecommendations"><h3>Морщины, микролинии и текстура</h3><p class="skFine">Алгоритм выделяет пиксельные структуры, похожие на тонкие тёмные линии, отдельно в зоне гусиных лапок, лба, межбровья и носогубных участков. Это предварительные кандидаты, а не окончательное распознавание морщин: сходный сигнал могут давать поры, волосы, тени, складки и шум камеры.</p><div class="skMetricGrid">${cards}</div><h3>Карта зон лица</h3><div class="skZoneList">${zoneRows}</div><p class="skFine">${engine} · ${f.sampledPixels||0} точек · ${f.processingMs||0} мс. Версия ${f.version||'локальная'}. Снимок и вычисления остаются на устройстве.</p><p class="skFine">${f.interpretation||''}</p></section>`;
 }
+function renderWrinkleModel(r,t){
+ const a=r.wrinkleAI;
+ if(!a||!a.ready){
+  const message=a&&a.reason?a.reason:'Для этого снимка нет результата нейросетевой сегментации.';
+  return `<section class="skRecommendations"><h3>Специализированная сегментация морщин</h3><p class="skFine">${message}</p><p class="skFine">Базовый локальный анализ WebGPU при этом продолжает работать. Для нейросети подготовь на Windows и импортируй оба ONNX-файла по инструкции из архива.</p></section>`;
+ }
+ const names={forehead:'Лоб',underLeft:'Под левым глазом',underRight:'Под правым глазом',cheekLeft:'Левая щека',cheekRight:'Правая щека',nose:'Нос',chin:'Подбородок',crowFeetLeft:'Гусиная лапка · слева',crowFeetRight:'Гусиная лапка · справа',glabella:'Межбровье',nasolabialLeft:'Носогубная зона · слева',nasolabialRight:'Носогубная зона · справа'};
+ const previous=t&&t.wrinkleAI&&t.wrinkleAI.ready&&qualityComparable(r,t)?t.wrinkleAI:null;
+ const rows=Object.entries(a.regions||{}).map(([key,v])=>{
+  const old=previous&&previous.regions&&previous.regions[key]?previous.regions[key].segmentedPixelPct:null;
+  const delta=Number.isFinite(old)&&Number.isFinite(v.segmentedPixelPct)?` · ${v.segmentedPixelPct-old>0?'+':''}${(v.segmentedPixelPct-old).toFixed(2)} п.п.`:'';
+  const pct=Number.isFinite(v.segmentedPixelPct)?v.segmentedPixelPct.toFixed(2)+'%':'нет данных';
+  const mean=Number.isFinite(v.meanModelProbability)?v.meanModelProbability.toFixed(3):'—';
+  return `<div class="skZoneRow"><b>${names[key]||key}</b><span>${pct}${delta} · средний отклик ${mean}</span></div>`;
+ }).join('');
+ const overlay=a.overlayUrl?`<div class="skModelImage"><img src="${r.photo}" alt="Выровненное фото"><img src="${a.overlayUrl}" alt="Экспериментальная маска линейных областей"></div>`:'';
+ return `<section class="skRecommendations skModelResult"><h3>Нейросетевая карта морщин</h3><p class="skFine">BiSeNet сначала выделяет область лица, Attention U-Net отмечает пиксели-кандидаты на морщины. Показатель — доля пикселей маски внутри зоны, а не количество, глубина или степень выраженности морщин. «Гусиные лапки» — анатомическая зона, а не отдельный класс модели.</p>${overlay}<div class="skMetricGrid">${metricCard('Общая доля маски',Number(a.segmentedPixelPct||0).toFixed(2)+'%','Доля пикселей маски в выделенной области лица')}${metricCard('Время нейросети',Number(a.inferenceMs||0)+' мс',a.backendLabel||'ONNX Runtime')}${metricCard('Два этапа',`${Number(a.parserMs||0)} + ${Number(a.wrinkleMs||0)} мс`,'BiSeNet разметка лица + U-Net сегментация')}</div><h3>Распределение по зонам</h3><div class="skZoneList">${rows}</div><p class="skFine">Экспериментальная модель: ${a.modelTitle}. Опубликованный validation IoU исходной модели: ${a.validationIoU}. Лицензия весов: ${a.modelLicense}. ${a.note||''}</p></section>`;
+}
 function renderRec(r,t){
  const recs=buildRecommendations(r,t);
  return `<section class="skRecommendations"><h3>Персональные рекомендации</h3><p class="skFine">Основа рекомендаций — твой профиль и отмеченные цели. Фото используется только как дополнительное наблюдение.</p>${recs.map(([title,body])=>`<article><b>${title}</b><p>${body}</p></article>`).join('')}</section>`;
@@ -270,6 +348,7 @@ function result(r,saved,initialComparisonId=null){
  <h3>Наблюдения по фотографии</h3><div class="skMetricGrid" id="skMetrics">${renderMetrics(r,null)}</div>
  <p class="skFine">Показатели тона и текстуры описывают фотографию. Кандидаты линейных структур помогают искать тонкие линии, включая область гусиных лапок, но пока не измеряют клиническую глубину морщин и не отличают каждую морщинку от пор, волос или тени. Для сравнения используй одинаковую камеру, свет, расстояние и выражение лица.</p>
  <div id="skVisionSignals"></div>
+ <div id="skWrinkleModel"></div>
  <div id="skPersonal"></div>
  <div class="skPair"><button class="skGold" id="skKeep">${saved?'Удалить фото':'Сохранить'}</button><button id="skBack">${saved?'Назад':'Отменить'}</button></div><p role="status" id="skInfo"></p>`);
  function update(t){
@@ -278,6 +357,7 @@ function result(r,saved,initialComparisonId=null){
   el('skWarn').textContent=warning.join(' ')||(t?'Рамки показывают анализируемые области.':'Кадр прошёл базовую проверку качества. Рамки показывают анализируемые области.');
   el('skMetrics').innerHTML=renderMetrics(r,t);
   el('skVisionSignals').innerHTML=renderVisionSignals(r,t);
+  el('skWrinkleModel').innerHTML=renderWrinkleModel(r,t);
   el('skPersonal').innerHTML=renderRec(r,t);
  }
  update();

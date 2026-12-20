@@ -1,0 +1,392 @@
+/* FFHQ-Wrinkle experimental local pipeline.
+   BiSeNet face parsing + attention U-Net wrinkle segmentation.
+   Images are never uploaded: ONNX inference runs inside the browser. */
+(function (global) {
+  'use strict';
+
+  const DB_NAME = 'beauty-skin-ai-model-v2';
+  const STORE = 'models';
+  const ORT_VERSION = '1.31.1';
+  const ORT_BASE = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VERSION}/dist/`;
+  const SIZE = 512;
+  const THRESHOLD = 0.5;
+  const EXCLUDED_FACE_LABELS = new Set([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 16, 17, 18]);
+  const KEEP_FACE_LABELS = new Set([1, 14, 15]);
+  const MODEL_INFO = Object.freeze({
+    id: 'ffhq-wrinkle-unet-bisenet',
+    title: 'FFHQ-Wrinkle · BiSeNet + Attention U-Net / ResNet50',
+    input: SIZE,
+    threshold: THRESHOLD,
+    validationIoU: 0.3254,
+    license: 'CC BY-NC-SA 4.0',
+    nonCommercial: true,
+    components: {
+      parser: { key: 'parser', file: 'ffhq_face_parsing_bisenet.onnx', expectedApproxMB: 54 },
+      wrinkle: { key: 'wrinkle', file: 'ffhq_wrinkle_unet.onnx', expectedApproxMB: 289 }
+    }
+  });
+
+  let dbPromise = null;
+  let runtimePromise = null;
+  let current = null;
+  let inferenceLock = false;
+
+  function openDb() {
+    if (!('indexedDB' in global)) return Promise.reject(new Error('IndexedDB недоступна в этом браузере.'));
+    if (!dbPromise) dbPromise = new Promise((resolve, reject) => {
+      const req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = () => {
+        if (!req.result.objectStoreNames.contains(STORE)) req.result.createObjectStore(STORE);
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error || new Error('Не удалось открыть хранилище моделей.'));
+    }).catch(error => { dbPromise = null; throw error; });
+    return dbPromise;
+  }
+
+  async function dbRequest(mode, action, key, value) {
+    const db = await openDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, mode);
+      const store = tx.objectStore(STORE);
+      const req = action === 'get' ? store.get(key) : action === 'delete' ? store.delete(key) : store.put(value, key);
+      let result;
+      req.onsuccess = () => { result = req.result; };
+      req.onerror = () => reject(req.error || new Error('Ошибка хранилища модели.'));
+      tx.oncomplete = () => resolve(result);
+      tx.onerror = () => reject(tx.error || new Error('Ошибка транзакции IndexedDB.'));
+      tx.onabort = () => reject(tx.error || new Error('Сохранение модели отменено.'));
+    });
+  }
+
+  async function getStatus() {
+    try {
+      const [parser, wrinkle] = await Promise.all([
+        dbRequest('readonly', 'get', 'parser'),
+        dbRequest('readonly', 'get', 'wrinkle')
+      ]);
+      const info = record => record && record.blob ? {
+        name: record.name,
+        bytes: record.blob.size,
+        importedAt: record.importedAt || null
+      } : null;
+      return {
+        installed: !!(parser && parser.blob && wrinkle && wrinkle.blob),
+        parser: info(parser),
+        wrinkle: info(wrinkle),
+        title: MODEL_INFO.title,
+        totalBytes: (parser && parser.blob ? parser.blob.size : 0) + (wrinkle && wrinkle.blob ? wrinkle.blob.size : 0)
+      };
+    } catch (error) {
+      return { installed: false, parser: null, wrinkle: null, error: error.message };
+    }
+  }
+
+  async function importModel(file, kind) {
+    if (!['parser', 'wrinkle'].includes(kind)) throw new Error('Не указан тип модели: face parsing или wrinkle U-Net.');
+    if (!file || !/\.onnx$/i.test(file.name || '')) throw new Error('Нужен файл модели с расширением .onnx.');
+    const expected = MODEL_INFO.components[kind].file;
+    if (file.name !== expected) throw new Error(`Для этого поля выбери файл ${expected}. Не переименовывай ONNX-файлы после экспорта.`);
+    const minimum = (kind === 'parser' ? 10 : 100) * 1024 * 1024;
+    const maximum = (kind === 'parser' ? 120 : 400) * 1024 * 1024;
+    if (file.size < minimum || file.size > maximum) {
+      const range = kind === 'parser' ? '10–120 МБ' : '100–400 МБ';
+      throw new Error(`Размер ${file.name} выглядит неверным. Для этой модели ожидается ${range}; повтори экспорт на Windows.`);
+    }
+    try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (_) {}
+    try {
+      if (navigator.storage && navigator.storage.estimate) {
+        const estimate = await navigator.storage.estimate();
+        if (Number.isFinite(estimate.quota) && Number.isFinite(estimate.usage)) {
+          const available = estimate.quota - estimate.usage;
+          if (available < file.size * 1.15) throw new Error(`Недостаточно свободного места в браузере: доступно около ${(available / 1048576).toFixed(0)} МБ, файл занимает ${(file.size / 1048576).toFixed(0)} МБ. Освободи место в хранилище iPhone и повтори импорт.`);
+        }
+      }
+    } catch (error) {
+      if (error && /Недостаточно свободного места/.test(error.message || '')) throw error;
+    }
+    const blob = file.slice(0, file.size, 'application/octet-stream');
+    await dbRequest('readwrite', 'put', kind, {
+      blob,
+      name: file.name,
+      size: file.size,
+      importedAt: Date.now(),
+      modelId: kind === 'parser' ? 'ffhq-face-parser-bisenet' : 'ffhq-wrinkle-unet'
+    });
+    await releaseCurrent();
+    return getStatus();
+  }
+
+  async function releaseCurrent() {
+    if (current && current.session && typeof current.session.release === 'function') {
+      try { await current.session.release(); } catch (_) {}
+    }
+    current = null;
+  }
+
+  async function removeModels() {
+    await releaseCurrent();
+    await Promise.all([
+      dbRequest('readwrite', 'delete', 'parser'),
+      dbRequest('readwrite', 'delete', 'wrinkle'),
+      dbRequest('readwrite', 'delete', 'ffhq-wrinkle-unet')
+    ]);
+    return getStatus();
+  }
+
+  function loadRuntime() {
+    if (global.ort && global.ort.InferenceSession) return Promise.resolve(global.ort);
+    if (runtimePromise) return runtimePromise;
+    runtimePromise = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = ORT_BASE + 'ort.min.js';
+      script.async = true;
+      script.onload = () => {
+        if (!global.ort || !global.ort.InferenceSession) return reject(new Error('ONNX Runtime загрузился некорректно.'));
+        try {
+          global.ort.env.wasm.wasmPaths = ORT_BASE;
+          global.ort.env.wasm.numThreads = 1;
+          global.ort.env.wasm.proxy = false;
+        } catch (_) {}
+        resolve(global.ort);
+      };
+      script.onerror = () => reject(new Error('Не удалось загрузить ONNX Runtime. При первом запуске нужен интернет; фотографии при этом никуда не отправляются.'));
+      document.head.appendChild(script);
+    }).catch(error => { runtimePromise = null; throw error; });
+    return runtimePromise;
+  }
+
+  async function loadSession(kind, forceWasm = false) {
+    if (current && current.kind === kind && (!forceWasm || current.backend === 'wasm')) return current;
+    await releaseCurrent(); // Keep only one large network resident to reduce iOS memory pressure.
+    const record = await dbRequest('readonly', 'get', kind);
+    if (!record || !record.blob) throw new Error(kind === 'parser' ? 'Не установлена модель разметки лица (BiSeNet).' : 'Не установлена модель сегментации морщин (U-Net).');
+    const ort = await loadRuntime();
+    const bytes = new Uint8Array(await record.blob.arrayBuffer());
+    const options = { graphOptimizationLevel: 'all', executionMode: 'sequential', enableMemPattern: false };
+    let session, backend = 'wasm';
+    if (forceWasm) {
+      session = await ort.InferenceSession.create(bytes, { ...options, executionProviders: ['wasm'] });
+    } else {
+      try {
+        session = await ort.InferenceSession.create(bytes, { ...options, executionProviders: ['webgl', 'wasm'] });
+        backend = 'webgl';
+      } catch (webglError) {
+        try {
+          session = await ort.InferenceSession.create(bytes, { ...options, executionProviders: ['wasm'] });
+          backend = 'wasm';
+        } catch (wasmError) {
+          const details = (wasmError && wasmError.message) || (webglError && webglError.message) || 'неизвестная ошибка';
+          throw new Error(`Модель ${kind} не запустилась ни на WebGL GPU, ни на CPU/WASM: ${details}`);
+        }
+      }
+    }
+    current = { kind, session, backend };
+    return current;
+  }
+
+  function resizedPixels(canvas) {
+    const work = document.createElement('canvas');
+    work.width = SIZE;
+    work.height = SIZE;
+    const ctx = work.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(canvas, 0, 0, SIZE, SIZE);
+    return ctx.getImageData(0, 0, SIZE, SIZE).data;
+  }
+
+  function makeTensor(rgba, keepMask) {
+    const plane = SIZE * SIZE;
+    const tensor = new Float32Array(3 * plane);
+    const mean = [0.485, 0.456, 0.406];
+    const std = [0.229, 0.224, 0.225];
+    for (let i = 0; i < plane; i++) {
+      const keep = !keepMask || keepMask[i];
+      const r = keep ? rgba[i * 4] / 255 : 0;
+      const g = keep ? rgba[i * 4 + 1] / 255 : 0;
+      const b = keep ? rgba[i * 4 + 2] / 255 : 0;
+      tensor[i] = (r - mean[0]) / std[0];
+      tensor[plane + i] = (g - mean[1]) / std[1];
+      tensor[2 * plane + i] = (b - mean[2]) / std[2];
+    }
+    return tensor;
+  }
+
+  function makeFaceMask(parserOutput) {
+    const dims = parserOutput.dims || [];
+    const data = parserOutput.data;
+    if (!data || dims.length !== 4 || dims[0] !== 1 || dims[1] !== 19 || dims[2] !== SIZE || dims[3] !== SIZE) {
+      throw new Error(`BiSeNet вернул неожиданную форму тензора (${dims.join('×')}). Ожидается 1×19×512×512.`);
+    }
+    const plane = SIZE * SIZE;
+    const mask = new Uint8Array(plane);
+    for (let i = 0; i < plane; i++) {
+      let bestClass = 0;
+      let best = -Infinity;
+      for (let c = 0; c < 19; c++) {
+        const value = Number(data[c * plane + i]);
+        if (value > best) { best = value; bestClass = c; }
+      }
+      // Mirrors the upstream face-parsing preprocessor: class 0 stays black,
+      // while excluded eye/mouth/hair/background-like labels are removed.
+      mask[i] = KEEP_FACE_LABELS.has(bestClass) && !EXCLUDED_FACE_LABELS.has(bestClass) ? 1 : 0;
+    }
+    let kept = 0;
+    for (let i = 0; i < mask.length; i++) kept += mask[i];
+    if (kept < plane * 0.12) throw new Error('BiSeNet выделил слишком маленькую область лица. Проверь, что фото анфас и без сильных теней.');
+    return mask;
+  }
+
+  function sigmoidMask(logits) {
+    const dims = logits.dims || [];
+    const data = logits.data;
+    if (!data || dims.length !== 4 || dims[0] !== 1 || dims[1] !== 1 || dims[2] !== SIZE || dims[3] !== SIZE) {
+      throw new Error(`U-Net вернул неожиданную форму (${dims.join('×')}). Ожидается 1×1×512×512.`);
+    }
+    const probabilities = new Float32Array(SIZE * SIZE);
+    for (let i = 0; i < probabilities.length; i++) {
+      const x = Number(data[i]);
+      probabilities[i] = x >= 0 ? 1 / (1 + Math.exp(-x)) : Math.exp(x) / (1 + Math.exp(x));
+    }
+    return probabilities;
+  }
+
+  function makeOverlay(canvas, probabilities, faceMask) {
+    const out = document.createElement('canvas');
+    out.width = SIZE;
+    out.height = SIZE;
+    const ctx = out.getContext('2d');
+    const image = ctx.createImageData(SIZE, SIZE);
+    for (let i = 0; i < probabilities.length; i++) {
+      const p = probabilities[i];
+      if (faceMask[i] && p >= THRESHOLD) {
+        image.data[i * 4] = 224;
+        image.data[i * 4 + 1] = 133;
+        image.data[i * 4 + 2] = 103;
+        image.data[i * 4 + 3] = Math.round(65 + 150 * Math.min(1, (p - THRESHOLD) * 2));
+      }
+    }
+    ctx.putImageData(image, 0, 0);
+    const scaled = document.createElement('canvas');
+    scaled.width = canvas.width;
+    scaled.height = canvas.height;
+    scaled.getContext('2d').drawImage(out, 0, 0, scaled.width, scaled.height);
+    return scaled.toDataURL('image/png');
+  }
+
+  function summarizeZones(probabilities, faceMask, zones, width, height) {
+    const scaleX = SIZE / width;
+    const scaleY = SIZE / height;
+    const regions = {};
+    for (const [name, rect] of Object.entries(zones || {})) {
+      const x0 = Math.max(0, Math.floor(rect[0] * scaleX));
+      const y0 = Math.max(0, Math.floor(rect[1] * scaleY));
+      const x1 = Math.min(SIZE, Math.ceil((rect[0] + rect[2]) * scaleX));
+      const y1 = Math.min(SIZE, Math.ceil((rect[1] + rect[3]) * scaleY));
+      let positive = 0, sum = 0, n = 0;
+      for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+        const i = y * SIZE + x;
+        if (!faceMask[i]) continue;
+        const p = probabilities[i];
+        if (!Number.isFinite(p)) continue;
+        n++;
+        sum += p;
+        if (p >= THRESHOLD) positive++;
+      }
+      regions[name] = {
+        segmentedPixelPct: n ? +(100 * positive / n).toFixed(3) : null,
+        meanModelProbability: n ? +(sum / n).toFixed(4) : null,
+        eligibleFacePixels: n
+      };
+    }
+    let facePositive = 0, faceEligible = 0;
+    for (let i = 0; i < faceMask.length; i++) {
+      if (!faceMask[i]) continue;
+      faceEligible++;
+      if (probabilities[i] >= THRESHOLD) facePositive++;
+    }
+    return {
+      regions,
+      segmentedPixelPct: faceEligible ? +(100 * facePositive / faceEligible).toFixed(3) : null,
+      eligibleFacePixels: faceEligible
+    };
+  }
+
+  async function runModel(kind, tensor, ort) {
+    let loaded = await loadSession(kind);
+    const execute = async target => {
+      const input = new ort.Tensor('float32', tensor, [1, 3, SIZE, SIZE]);
+      const feeds = { [target.session.inputNames[0]]: input };
+      const results = await target.session.run(feeds);
+      return { output: results[target.session.outputNames[0]], backend: target.backend, fallbackReason: null };
+    };
+    try {
+      return await execute(loaded);
+    } catch (gpuError) {
+      // Some WebGL graph/operator failures appear only on the first run, not at session creation.
+      // Retry the same model once on WASM before reporting a failure to the user.
+      if (loaded.backend !== 'webgl') throw gpuError;
+      await releaseCurrent();
+      loaded = await loadSession(kind, true);
+      try {
+        const result = await execute(loaded);
+        result.fallbackReason = String(gpuError && gpuError.message ? gpuError.message : gpuError).slice(0, 240);
+        return result;
+      } catch (wasmError) {
+        throw new Error(`Ошибка WebGL: ${(gpuError && gpuError.message) || 'неизвестная ошибка'}. Повтор на CPU/WASM тоже не удался: ${(wasmError && wasmError.message) || 'неизвестная ошибка'}`);
+      }
+    }
+  }
+
+  async function analyse(canvas, zones) {
+    if (inferenceLock) throw new Error('Нейросеть уже анализирует снимок. Дождись завершения текущего анализа.');
+    inferenceLock = true;
+    const started = performance.now();
+    let parserMs = 0, wrinkleMs = 0;
+    try {
+      const status = await getStatus();
+      if (!status.installed) throw new Error('Для полноценной модели нужны оба ONNX-файла: BiSeNet face parsing и FFHQ-Wrinkle U-Net.');
+      const ort = await loadRuntime();
+      const rgba = resizedPixels(canvas);
+
+      const parserStart = performance.now();
+      const parserRun = await runModel('parser', makeTensor(rgba, null), ort);
+      const faceMask = makeFaceMask(parserRun.output);
+      parserMs = performance.now() - parserStart;
+      // Release the parser network before loading the much larger U-Net.
+      // Only one large network is held by the GPU at a time on memory-limited iPhones.
+      await releaseCurrent();
+
+      const wrinkleStart = performance.now();
+      const wrinkleRun = await runModel('wrinkle', makeTensor(rgba, faceMask), ort);
+      const probabilities = sigmoidMask(wrinkleRun.output);
+      wrinkleMs = performance.now() - wrinkleStart;
+      const summary = summarizeZones(probabilities, faceMask, zones, canvas.width, canvas.height);
+      const backendLabel = parserRun.backend === 'webgl' && wrinkleRun.backend === 'webgl'
+        ? 'Нейросеть · WebGL GPU (WASM fallback для неподдерживаемых операций)'
+        : `Нейросеть · BiSeNet ${parserRun.backend.toUpperCase()} / U-Net ${wrinkleRun.backend.toUpperCase()}`;
+      const fallbackNotes = [parserRun, wrinkleRun].filter(x => x.fallbackReason).map(x => x.fallbackReason);
+      return {
+        ready: true,
+        modelId: MODEL_INFO.id,
+        modelTitle: MODEL_INFO.title,
+        modelLicense: MODEL_INFO.license,
+        parserBackend: parserRun.backend,
+        wrinkleBackend: wrinkleRun.backend,
+        backendLabel,
+        fallbackNotes,
+        threshold: THRESHOLD,
+        validationIoU: MODEL_INFO.validationIoU,
+        inferenceMs: Math.round(performance.now() - started),
+        parserMs: Math.round(parserMs),
+        wrinkleMs: Math.round(wrinkleMs),
+        ...summary,
+        overlayUrl: makeOverlay(canvas, probabilities, faceMask),
+        note: 'Исследовательская модель сегментирует пиксели, похожие на морщины, внутри маски лица. Процент — доля пикселей маски в прямоугольной зоне, а не количество или глубина морщин. Модель не классифицирует тип морщины и не является медицинским измерением.'
+      };
+    } finally {
+      inferenceLock = false;
+    }
+  }
+
+  global.SkinAI = Object.freeze({ getStatus, importModel, removeModels, analyse, modelInfo: MODEL_INFO });
+})(window);

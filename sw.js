@@ -1,19 +1,20 @@
-const CACHE_NAME = "beauty-dualdevice-pwa-v32-webgpu-skin";
+const CACHE_NAME = "beauty-dualdevice-pwa-v33-wrinkle-model";
 const CORE_ASSETS = [
-  "./skin.js?v=32",
-  "./skin-vision.js?v=32",
+  "./skin.js?v=33",
+  "./skin-vision.js?v=33",
   "./model/tiny_face_detector_model-weights_manifest.json",
   "./model/tiny_face_detector_model.bin",
   "./model/face-api.js",
   "./model/face_landmark_68_tiny_model.bin",
   "./model/face_landmark_68_tiny_model-weights_manifest.json",
 
+  './skin-ai.js?v=33',
   './',
   './index.html',
-  './styles.css?v=32',
-  './app.js?v=32',
-  './media.js?v=32',
-  './manifest.webmanifest?v=32',
+  './styles.css?v=33',
+  './app.js?v=33',
+  './media.js?v=33',
+  './manifest.webmanifest?v=33',
   './icon-192.png',
   './icon-512.png',
   './assets/clean-cotton-1.jpg',
@@ -53,6 +54,20 @@ self.addEventListener("activate", event => {
 self.addEventListener("fetch", event => {
   if (event.request.method !== "GET") return;
   const url = new URL(event.request.url);
+  const ortRuntimeRequest = url.origin === "https://cdn.jsdelivr.net" && url.pathname.startsWith("/npm/onnxruntime-web@1.31.1/dist/");
+  if (ortRuntimeRequest) {
+    // Cache only the ONNX Runtime JS/WASM engine. No user photographs or model inputs are sent here.
+    event.respondWith(caches.open(CACHE_NAME).then(async cache => {
+      const cached = await cache.match(event.request);
+      if (cached) return cached;
+      const response = await fetch(event.request);
+      if (response && (response.ok || response.type === "opaque")) {
+        try { await cache.put(event.request, response.clone()); } catch (_) {}
+      }
+      return response;
+    }));
+    return;
+  }
   if (url.origin !== self.location.origin) return;
   if (event.request.mode === "navigate") {
     event.respondWith(fetch(event.request).then(response => {
