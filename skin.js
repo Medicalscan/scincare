@@ -229,8 +229,8 @@ function timelineMarkup(){
   if(!base)return `<article class="skTimelineCard"><div class="skTimelineTop"><b>${h.label}</b><span>Нет снимка</span></div><p>Нужен снимок примерно ${target.toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'})} (допуск ±${h.windowDays} дн.).</p></article>`;
   const comparable=qualityComparable(current,base),off=Math.round((base.id-target.getTime())/86400000);
   if(!comparable)return `<article class="skTimelineCard"><div class="skTimelineTop"><b>${h.label}</b><span>Сравнение ограничено</span></div><p>Найден снимок ${date(base)}, но свет, резкость или масштаб лица отличаются. Количественные изменения не показываются.</p><button type="button" class="skTimelineOpen" data-snapshot="${base.id}">Открыть фотографии</button></article>`;
-  const defs=[['toneVariation','Неоднородность тона','ед.'],['crowFeetLinePct','Линейные структуры у глаз','% сигнала'],['foreheadLinePct','Линейные структуры на лбу','% сигнала'],['cheekTextureEdgePct','Текстурные края щёк','% сигнала']];
-  if(current.wrinkleAI?.ready&&base.wrinkleAI?.ready){defs.push(['wrinkleMaskPct','Нейросетевая маска · лицо','п.п.'],['wrinkleCrowFeetPct','Нейросетевая маска · наружные зоны глаз','п.п.'],['wrinkleForeheadPct','Нейросетевая маска · лоб','п.п.'],['wrinkleGlabellaPct','Нейросетевая маска · межбровье','п.п.'],['wrinkleNasolabialPct','Нейросетевая маска · носогубные зоны','п.п.']);}
+  const defs=[['toneVariation','Разброс яркости на щеках','условных ед.'],['crowFeetLinePct','Тонкие детали у внешних уголков глаз','из 100 точек'],['foreheadLinePct','Тонкие детали на лбу','из 100 точек'],['cheekTextureEdgePct','Детали текстуры щёк','из 100 точек']];
+  if(current.wrinkleAI?.ready&&base.wrinkleAI?.ready){defs.push(['wrinkleMaskPct','Пиксели, подсвеченные моделью на лице','п.п. из 100'],['wrinkleCrowFeetPct','Подсветка в боковых зонах глаз','п.п. из 100'],['wrinkleForeheadPct','Подсветка на лбу','п.п. из 100'],['wrinkleGlabellaPct','Подсветка между бровями','п.п. из 100'],['wrinkleNasolabialPct','Подсветка в носогубных зонах','п.п. из 100']);}
   const values=defs.map(([key,label,unit])=>{const delta=timelineSignalDelta(current,base,key);if(delta===null)return '';return `<li><span>${label}</span><b>${delta>0?'+':''}${delta.toFixed(2)} ${unit}</b></li>`;}).join('');
   return `<article class="skTimelineCard"><div class="skTimelineTop"><b>${h.label}</b><span>Сопоставимость пройдена</span></div><p>Базовый снимок: ${date(base)}${off?` · отклонение от срока ${off>0?'+':''}${off} дн.`:''}</p><ul>${values||'<li>Нет общих измерений.</li>'}</ul><button type="button" class="skTimelineOpen" data-snapshot="${base.id}">Посмотреть сравнение</button></article>`;
  }).join('');
@@ -260,7 +260,7 @@ function buildRecommendations(r,t){
  else if(skin==='combination')out.push(['Базовый уход','Используй мягкое очищение и лёгкий увлажняющий крем; на более сухие участки можно наносить дополнительный слой.']);
  else if(skin==='normal')out.push(['Базовый уход','Сохраняй простую регулярную схему: мягкое очищение, увлажнение и ежедневная защита от солнца.']);
  else out.push(['Базовый уход','Начни с простой базовой схемы: мягкое очищение, подходящий увлажняющий крем и ежедневная защита от солнца.']);
- if(goals.includes('lines')){out.push(['Мелкие морщины','Главная ежедневная мера — солнцезащита широкого спектра SPF 30 или выше. Увлажняющий крем может временно сделать мелкие линии менее заметными. Фото не измеряет глубину морщин.']);const f=r.metrics?.skinFeatures;if(f&&Number.isFinite(f.crowFeetLinePct))out.push(['Область гусиных лапок',`В боковых зонах вокруг глаз найдено ${f.crowFeetLinePct.toFixed(2)}% пикселей с линейным откликом. Это повод внимательно сравнивать одинаково снятые фото, а не доказательство выраженности морщин. Не наноси активные средства близко к глазам, если это не разрешено инструкцией производителя.`]);}
+ if(goals.includes('lines')){out.push(['Мелкие морщины','Главная ежедневная мера — солнцезащита широкого спектра SPF 30 или выше. Увлажняющий крем может временно сделать мелкие линии менее заметными. Фото не измеряет глубину морщин.']);const f=r.metrics?.skinFeatures;if(f&&Number.isFinite(f.crowFeetLinePct))out.push(['Область гусиных лапок',`В боковых зонах вокруг глаз линейный отклик появился примерно в ${f.crowFeetLinePct.toFixed(1)} из 100 проверенных точек изображения. Это могут быть не только морщинки, но и тени, поры или волоски. Сравнивай только одинаково снятые фото. Не наноси активные средства близко к глазам, если это не разрешено инструкцией производителя.`]);}
  if(goals.includes('lines')&&r.wrinkleAI?.ready){const v=[r.wrinkleAI.regions?.crowFeetLeft?.segmentedPixelPct,r.wrinkleAI.regions?.crowFeetRight?.segmentedPixelPct].filter(Number.isFinite);if(v.length){const eye=v.reduce((a,b)=>a+b,0)/v.length;out.push(['Нейросетевое наблюдение · область глаз',`В двух боковых зонах вокруг глаз доля пикселей, выделенных исследовательской моделью, составляет в среднем ${eye.toFixed(2)}%. Это техническая характеристика маски, не оценка выраженности морщин. Сохрани снимок как исходную точку и повтори фото при том же освещении через 1–3 месяца. Не меняй интенсивность процедур только по этому числу.`]);}}
  if(goals.includes('hydration'))out.push(['Сухость и стянутость','Оценивай этот пункт по ощущениям, а не по фото. После мягкого очищения наноси увлажняющий крем; при стойком шелушении или жжении сократи число активных средств.']);
  if(goals.includes('tone'))out.push(['Неравномерный тон','Ежедневно используй SPF 30+ и избегай намеренного загара. Не добавляй сразу несколько осветляющих активов; новые средства вводи по одному и прекращай при раздражении.']);
@@ -284,62 +284,70 @@ function qualityComparable(a,b){
  return true;
 }
 function renderVisionSignals(r,t){
- const f=r.metrics?.skinFeatures;if(!f)return `<section class="skRecommendations"><h3>Локальный анализ линейных структур</h3><p class="skFine">Для этого снимка доступен только предыдущий формат анализа.</p></section>`;
+ const f=r.metrics?.skinFeatures;if(!f)return `<section class="skRecommendations"><h3>Локальный анализ деталей</h3><p class="skFine">Для этого снимка доступен только предыдущий формат анализа.</p></section>`;
  const old=t?.metrics?.skinFeatures;
- const delta=(key)=>{const a=f[key],b=old?.[key];return Number.isFinite(a)&&Number.isFinite(b)&&qualityComparable(r,t)?` · ${a-b>0?'+':''}${(a-b).toFixed(2)} п.п.`:'';};
+ const delta=(key)=>{const a=f[key],b=old?.[key];return Number.isFinite(a)&&Number.isFinite(b)&&qualityComparable(r,t)?` · изменение ${a-b>0?'+':''}${(a-b).toFixed(1)} из 100`:'';};
  const defs=[
-  ['crowFeetLinePct','Область гусиных лапок','Средний сигнал двух боковых зон вокруг глаз'],
-  ['foreheadLinePct','Лоб','Линейные структуры в зоне лба'],
-  ['glabellaLinePct','Межбровье','Линейные структуры между бровями'],
-  ['nasolabialLinePct','Носогубные зоны','Линейные структуры по обеим сторонам'],
-  ['cheekTextureEdgePct','Текстурные края щёк','Локальная выраженность границ и рельефных переходов']
+  ['crowFeetLinePct','Гусиные лапки','Точки в боковых зонах глаз, где заметны тонкие линейные детали'],
+  ['foreheadLinePct','Лоб','Точки в зоне лба с линейными деталями'],
+  ['glabellaLinePct','Межбровье','Точки между бровями с линейными деталями'],
+  ['nasolabialLinePct','Носогубные зоны','Точки по бокам носа и рта с линейными деталями'],
+  ['cheekTextureEdgePct','Мелкие детали на щеках','Точки с заметными границами светотени и текстуры']
  ];
- const cards=defs.map(([key,title,desc])=>{const v=f[key];if(!Number.isFinite(v))return '';return metricCard(title,v.toFixed(2)+'%'+delta(key),desc);}).join('');
+ const cards=defs.map(([key,title,desc])=>{
+  const v=f[key];if(!Number.isFinite(v))return '';
+  const n=Math.max(0,Math.min(100,v));
+  return `<div class="skMetric skSignalMetric"><span>${title}</span><b>${n.toFixed(1).replace('.',',')} из 100</b><div class="skSignalTrack"><i style="width:${n}%"></i></div><small>${desc}${delta(key)}. Это точки изображения, а не число морщин.</small></div>`;
+ }).join('');
  const zoneNames={forehead:'Лоб',underLeft:'Под левым глазом',underRight:'Под правым глазом',cheekLeft:'Левая щека',cheekRight:'Правая щека',nose:'Нос',chin:'Подбородок',crowFeetLeft:'Гусиная лапка · слева',crowFeetRight:'Гусиная лапка · справа',glabella:'Межбровье',nasolabialLeft:'Носогубная зона · слева',nasolabialRight:'Носогубная зона · справа'};
- const zoneRows=Object.entries(f.regions||{}).map(([name,z])=>`<div class="skZoneRow"><b>${zoneNames[name]||name}</b><span>микролинии ${Number(z.microLinePct||0).toFixed(2)}% · линии ${Number(z.fineLinePct||0).toFixed(2)}% · текстура ${Number(z.edgeDensityPct||0).toFixed(2)}%</span></div>`).join('');
- const engine=f.backend==='webgpu'?'WebGPU · вычисления на GPU':`Резервный режим CPU${f.faceDetectorBackend==='webgl'?' · распознавание лица на WebGL':''}`;
- return `<section class="skRecommendations"><h3>Морщины, микролинии и текстура</h3><p class="skFine">Алгоритм выделяет пиксельные структуры, похожие на тонкие тёмные линии, отдельно в зоне гусиных лапок, лба, межбровья и носогубных участков. Это предварительные кандидаты, а не окончательное распознавание морщин: сходный сигнал могут давать поры, волосы, тени, складки и шум камеры.</p><div class="skMetricGrid">${cards}</div><h3>Карта зон лица</h3><div class="skZoneList">${zoneRows}</div><p class="skFine">${engine} · ${f.sampledPixels||0} точек · ${f.processingMs||0} мс. Версия ${f.version||'локальная'}. Снимок и вычисления остаются на устройстве.</p><p class="skFine">${f.interpretation||''}</p></section>`;
+ const zoneRows=Object.entries(f.regions||{}).map(([name,z])=>{
+  const micro=Number.isFinite(z.microLinePct)?`${z.microLinePct.toFixed(1).replace('.',',')} из 100`: '—';
+  const texture=Number.isFinite(z.edgeDensityPct)?`${z.edgeDensityPct.toFixed(1).replace('.',',')} из 100`: '—';
+  return `<div class="skZoneRow"><b>${zoneNames[name]||name}</b><span>Тонкие детали: ${micro} · границы текстуры: ${texture}</span></div>`;
+ }).join('');
+ const engine=f.backend==='webgpu'?'WebGPU · ускорение видеопроцессором':`Резервный режим CPU${f.faceDetectorBackend==='webgl'?' · распознавание лица на WebGL':''}`;
+ return `<section class="skRecommendations"><h3>Тонкие линии и текстура</h3><p class="skFine">Этот анализ ищет на фото тонкие линейные и текстурные детали. Число «из 100» означает долю проверенных точек изображения, в которых алгоритм заметил такой рисунок. Это не подсчёт морщин: похожий отклик дают поры, волоски, тени, складки, макияж и резкость камеры.</p><div class="skMetricGrid">${cards}</div><h3>По участкам лица</h3><div class="skZoneList">${zoneRows}</div><p class="skFine">${engine} · обработано ${f.sampledPixels||0} точек · ${f.processingMs||0} мс. Снимок и вычисления остаются на устройстве.</p></section>`;
 }
 function renderWrinkleModel(r,t){
  const a=r.wrinkleAI;
  if(!a||!a.ready){
   const message=a&&a.reason?a.reason:'Для этого снимка нет результата нейросетевой сегментации.';
-  return `<section class="skRecommendations"><h3>Специализированная сегментация морщин</h3><p class="skFine">${message}</p><p class="skFine">Базовый локальный анализ WebGPU при этом продолжает работать. Для нейросети подготовь на Windows и импортируй оба ONNX-файла по инструкции из архива.</p></section>`;
+  return `<section class="skRecommendations"><h3>Нейросетевая подсветка</h3><p class="skFine">${message}</p><p class="skFine">Базовый локальный анализ деталей при этом продолжает работать.</p></section>`;
  }
  const names={forehead:'Лоб',underLeft:'Под левым глазом',underRight:'Под правым глазом',cheekLeft:'Левая щека',cheekRight:'Правая щека',nose:'Нос',chin:'Подбородок',crowFeetLeft:'Гусиная лапка · слева',crowFeetRight:'Гусиная лапка · справа',glabella:'Межбровье',nasolabialLeft:'Носогубная зона · слева',nasolabialRight:'Носогубная зона · справа'};
  const previous=t&&t.wrinkleAI&&t.wrinkleAI.ready&&qualityComparable(r,t)?t.wrinkleAI:null;
- const rows=Object.entries(a.regions||{}).map(([key,v])=>{
+ const sorted=Object.entries(a.regions||{}).sort((x,y)=>(Number(y[1]?.segmentedPixelPct)||0)-(Number(x[1]?.segmentedPixelPct)||0));
+ const rows=sorted.map(([key,v])=>{
   const old=previous&&previous.regions&&previous.regions[key]?previous.regions[key].segmentedPixelPct:null;
-  const delta=Number.isFinite(old)&&Number.isFinite(v.segmentedPixelPct)?` · ${v.segmentedPixelPct-old>0?'+':''}${(v.segmentedPixelPct-old).toFixed(2)} п.п.`:'';
-  const pct=Number.isFinite(v.segmentedPixelPct)?v.segmentedPixelPct.toFixed(2)+'%':'нет данных';
-  const mean=Number.isFinite(v.meanModelProbability)?v.meanModelProbability.toFixed(3):'—';
-  return `<div class="skZoneRow"><b>${names[key]||key}</b><span>${pct}${delta} · средний отклик ${mean}</span></div>`;
+  const delta=Number.isFinite(old)&&Number.isFinite(v.segmentedPixelPct)?` · изменение ${v.segmentedPixelPct-old>0?'+':''}${(v.segmentedPixelPct-old).toFixed(1).replace('.',',')} п.п.`:'';
+  const pct=Number.isFinite(v.segmentedPixelPct)?Math.max(0,Math.min(100,v.segmentedPixelPct)):0;
+  const shown=Number.isFinite(v.segmentedPixelPct)?`${pct.toFixed(1).replace('.',',')} из 100 пикселей`:'нет данных';
+  return `<div class="skModelZone"><div class="skModelZoneTop"><b>${names[key]||key}</b><span>${shown}${delta}</span></div><div class="skSignalTrack"><i style="width:${pct}%"></i></div></div>`;
  }).join('');
- const overlay=a.overlayUrl?`<div class="skModelImage"><img src="${r.photo}" alt="Выровненное фото"><img src="${a.overlayUrl}" alt="Экспериментальная маска линейных областей"></div>`:'';
+ const overlay=a.overlayUrl?`<div class="skModelImage"><img src="${r.photo}" alt="Выровненное фото лица"><img id="skAIOverlay" src="${a.overlayUrl}" alt="Контрастная фуксиевая подсветка пикселей, выделенных нейросетью"></div><button type="button" class="skOverlayToggle" id="skToggleOverlay">Скрыть подсветку</button><div class="skOverlayLegend"><i aria-hidden="true"></i><span>Яркая фуксия и светлый контур — участки, которые нейросеть отметила как возможные морщиноподобные структуры.</span></div>`:'';
  const fallbackNotes=Array.isArray(a.fallbackNotes)?a.fallbackNotes.map(x=>String(x).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))).join(' · '):'';
- return `<section class="skRecommendations skModelResult"><h3>Нейросетевая карта морщин</h3><p class="skFine">BiSeNet сначала выделяет область лица, Attention U-Net отмечает пиксели-кандидаты на морщины. Показатель — доля пикселей маски внутри зоны, а не количество, глубина или степень выраженности морщин. «Гусиные лапки» — анатомическая зона, а не отдельный класс модели.</p>${overlay}<div class="skMetricGrid">${metricCard('Общая доля маски',Number(a.segmentedPixelPct||0).toFixed(2)+'%','Доля пикселей маски в выделенной области лица')}${metricCard('Время нейросети',Number(a.inferenceMs||0)+' мс',a.backendLabel||'ONNX Runtime')}${metricCard('Два этапа',`${Number(a.parserMs||0)} + ${Number(a.wrinkleMs||0)} мс`,'BiSeNet разметка лица + U-Net сегментация')}</div><h3>Распределение по зонам</h3><div class="skZoneList">${rows}</div><p class="skFine">Порядок движков: ${a.backendPlan||'автоматический выбор'}. ${fallbackNotes?'Переход на резервный исполнитель: '+fallbackNotes+'.':''}</p><p class="skFine">Экспериментальная модель: ${a.modelTitle}. Опубликованный validation IoU исходной модели: ${a.validationIoU}. Лицензия весов: ${a.modelLicense}. ${a.note||''}</p></section>`;
+ const total=Number.isFinite(a.segmentedPixelPct)?Math.max(0,Math.min(100,a.segmentedPixelPct)):0;
+ return `<section class="skRecommendations skModelResult"><h3>Что подсветила нейросеть</h3><p class="skFine">Посмотри на ярко-розовую карту. Она показывает пиксели, которые модель сочла похожими на морщиноподобные детали. Это не точные контуры морщин и не оценка их глубины или выраженности.</p>${overlay}<div class="skPlainResult"><b>На всём лице отмечено примерно ${total.toFixed(1).replace('.',',')} из 100 пикселей</b><span>Речь о доле пикселей внутри маски лица, а не о проценте кожи с морщинами.</span></div><h3>Какие зоны модель отметила чаще</h3><p class="skFine">Список расположен от большей доли подсветки к меньшей. Он помогает ориентироваться на этом снимке, но не показывает, где морщины глубже.</p><div class="skModelZoneList">${rows}</div><div class="skReadNote"><b>Важно понимать</b><p>Модель может подсвечивать не только морщинки, но и поры, складки мимики, волоски, тени, макияж и шум камеры. «Гусиные лапки», лоб и носогубные зоны здесь — области фотографии, а не отдельные распознанные классы.</p><p>Чтобы сравнивать снимки, используй одинаковые освещение, расстояние, ракурс и выражение лица.</p></div><details class="skModelDetails"><summary>Технические сведения (можно не открывать)</summary><p>Модели: ${a.modelTitle}. Время: ${Number(a.inferenceMs||0)} мс; BiSeNet ${Number(a.parserMs||0)} мс; U-Net ${Number(a.wrinkleMs||0)} мс.</p><p>Исполнители: ${a.backendLabel||'ONNX Runtime'}; порядок проверки: ${a.backendPlan||'автоматический выбор'}. ${fallbackNotes?'Резервный переход: '+fallbackNotes+'.':''}</p><p>Опубликованный validation IoU исходной модели: ${a.validationIoU}. Лицензия весов: ${a.modelLicense}. ${a.note||''}</p></details></section>`;
 }
 function renderRec(r,t){
  const recs=buildRecommendations(r,t);
  return `<section class="skRecommendations"><h3>Персональные рекомендации</h3><p class="skFine">Основа рекомендаций — твой профиль и отмеченные цели. Фото используется только как дополнительное наблюдение.</p>${recs.map(([title,body])=>`<article><b>${title}</b><p>${body}</p></article>`).join('')}</section>`;
 }
 function metricCard(title,value,sub){return `<div class="skMetric"><span>${title}</span><b>${value}</b><small>${sub}</small></div>`;}
-const METRIC_DEFS=[
- ['toneVariation','Неоднородность тона','Разброс яркости между участками щёк; условные единицы'],
- ['cheekColorA','Цветовой тон щёк','Компонент Lab a*; чувствителен к освещению и оттенку кожи'],
- ['microContrast','Текстурный микроконтраст','Технический показатель деталей изображения, не глубина морщин'],
- ['underEyeDifference','Контраст под глазами','Разница яркости щёк и области под глазами'],
- ['cheekAsymmetry','Асимметрия тона','Разница между левой и правой щекой']
-];
 function renderMetrics(r,t){
- if(!r.metrics||Array.isArray(r.metrics))return metricCard('Формат анализа','v29','Для новых снимков доступны расширенные показатели.');
- const comparable=t&&qualityComparable(r,t);
- return METRIC_DEFS.map(([key,title,desc])=>{
-  const value=Number(r.metrics[key]);if(!Number.isFinite(value))return '';
-  let shown=value.toFixed(1);
-  if(comparable){const prior=metricValue(t,key);if(prior!==null){const delta=value-prior;shown+=' ('+(delta>0?'+':'')+delta.toFixed(1)+')';}}
-  return metricCard(title,shown,desc);
- }).join('')+metricCard('Яркость кадра',r.metrics.photoQuality?.brightness?.toFixed(1)??'—','Контроль условий съёмки, не характеристика кожи');
+ if(!r.metrics||Array.isArray(r.metrics))return metricCard('Формат анализа','Старая запись','Для новых снимков доступны понятные пояснения.');
+ const tone=Number(r.metrics.toneVariation),under=Number(r.metrics.underEyeDifference),side=Number(r.metrics.cheekAsymmetry);
+ const spread=Number.isFinite(tone)?(tone<3?'Небольшие различия':tone<7?'Есть различия':'Заметные различия'):'Недостаточно данных';
+ let underText='Яркость похожа на щёки';
+ if(Number.isFinite(under)&&under>3)underText='На фото темнее щёк';
+ else if(Number.isFinite(under)&&under< -3)underText='На фото светлее щёк';
+ const lightText=!Number.isFinite(side)?'Недостаточно данных':side<3?'Свет слева и справа похож':side<7?'Есть небольшая разница света':'Щёки освещены заметно по-разному';
+ const cards=[];
+ if(Number.isFinite(tone))cards.push(metricCard('Ровность тона на фото',spread,'Сравнивается яркость разных участков щёк. Это зависит от света и не измеряет пигментацию.'));
+ if(Number.isFinite(under))cards.push(metricCard('Область под глазами',underText,'Сравнение яркости участка под глазами со щеками. Не определяет причину тёмных кругов.'));
+ if(Number.isFinite(side))cards.push(metricCard('Освещение щёк',lightText,'Показывает разницу света между сторонами лица на этом кадре, а не природную асимметрию кожи.'));
+ if(!cards.length)cards.push(metricCard('Наблюдения','Недостаточно данных','Попробуй повторить фото при мягком равномерном свете.'));
+ return cards.join('');
 }
 function result(r,saved,initialComparisonId=null){
  const others=rows.filter(t=>t.id!==r.id).sort((a,b)=>b.id-a.id);
@@ -347,7 +355,8 @@ function result(r,saved,initialComparisonId=null){
  <div class="skPic"><img alt="Выровненное фото" src="${r.photo}"><img hidden id="skBefore" alt="Второй кадр"><svg id="skZones" viewBox="0 0 480 480">${Object.values(ZONES).map(z=>'<rect x="'+z[0]+'" y="'+z[1]+'" width="'+z[2]+'" height="'+z[3]+'" fill="#fff1d71a" rx="12" stroke="#fff4e0" stroke-width="2" stroke-dasharray="6 4"/>').join('')}</svg></div>
  ${others.length?`<label class="skField">Сравнить с фото<select id="skOther"><option value="">Выбери дату</option>${others.map(t=>'<option value="'+t.id+'">'+date(t)+'</option>').join('')}</select></label><div hidden id="skSlider"><small>Слева — выбранное фото, справа — открытое</small><input type="range" min="0" max="100" value="50" aria-label="Граница сравнения" id="skRange"></div>`:''}
  <div id="skWarn" class="skNotice"></div>
- <h3>Наблюдения по фотографии</h3><div class="skMetricGrid" id="skMetrics">${renderMetrics(r,null)}</div>
+ <section class="skReadNote skResultGuide"><b>Как читать этот экран</b><p>Цветная подсветка показывает места, которые алгоритм считает похожими на тонкие линии. Числа описывают рисунок на фотографии, а не количество морщин, их глубину или состояние кожи в медицинском смысле.</p><p>Результат зависит от света, фокуса, макияжа, мимики и камеры. Сравнивай только похожие снимки.</p></section>
+ <h3>Что видно на фотографии</h3><div class="skMetricGrid" id="skMetrics">${renderMetrics(r,null)}</div>
  <p class="skFine">Показатели тона и текстуры описывают фотографию. Кандидаты линейных структур помогают искать тонкие линии, включая область гусиных лапок, но пока не измеряют клиническую глубину морщин и не отличают каждую морщинку от пор, волос или тени. Для сравнения используй одинаковую камеру, свет, расстояние и выражение лица.</p>
  <div id="skVisionSignals"></div>
  <div id="skWrinkleModel"></div>
@@ -360,6 +369,8 @@ function result(r,saved,initialComparisonId=null){
   el('skMetrics').innerHTML=renderMetrics(r,t);
   el('skVisionSignals').innerHTML=renderVisionSignals(r,t);
   el('skWrinkleModel').innerHTML=renderWrinkleModel(r,t);
+  const overlayToggle=el('skToggleOverlay');
+  if(overlayToggle)overlayToggle.onclick=()=>{const layer=el('skAIOverlay');if(!layer)return;layer.hidden=!layer.hidden;overlayToggle.textContent=layer.hidden?'Показать подсветку':'Скрыть подсветку';};
   el('skPersonal').innerHTML=renderRec(r,t);
  }
  update();

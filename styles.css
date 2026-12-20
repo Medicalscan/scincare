@@ -150,3 +150,27 @@ dialog{color:var(--ink)}.app-dialog{width:min(620px,calc(100vw - 18px));max-widt
 #skin .skModelImage img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 #skin .skModelResult{padding-top:2px}
 @media(max-width:370px){#skin .skModelButtons{grid-template-columns:1fr}}
+
+
+/* v33.4 · more visible AI maps and human-readable explanations */
+#skin .skOverlayLegend{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border:1px solid #ff54c8aa;border-radius:12px;background:#401a36;margin:8px 0 12px;color:#ffe9f7;font-size:12px;line-height:1.45}
+#skin .skOverlayLegend i{display:block;flex:0 0 16px;width:16px;height:16px;border-radius:5px;background:#ff00aa;border:2px solid #fff;box-shadow:0 0 0 1px #3b0d30;margin-top:1px}
+#skin .skPlainResult{padding:12px 13px;border:1px solid #ff54c866;border-radius:13px;background:linear-gradient(120deg,#4a173b,#2a1c24);margin:10px 0}
+#skin .skPlainResult b{display:block;color:#fff0fa;font-size:15px;line-height:1.35}
+#skin .skPlainResult span{display:block;color:#e9c9df;font-size:12px;line-height:1.4;margin-top:5px}
+#skin .skModelZoneList{border:1px solid #ffffff18;border-radius:13px;overflow:hidden;margin:8px 0}
+#skin .skModelZone{padding:10px 11px;border-bottom:1px solid #ffffff12;background:#ffffff05}
+#skin .skModelZone:last-child{border-bottom:0}
+#skin .skModelZoneTop{display:flex;align-items:flex-start;justify-content:space-between;gap:9px;margin-bottom:7px}
+#skin .skModelZoneTop b{font-size:13px;color:var(--ink)}
+#skin .skModelZoneTop span{font-size:11px;color:#f5d6e9;text-align:right;line-height:1.35}
+#skin .skSignalTrack{height:7px;border-radius:8px;background:#ffffff18;overflow:hidden;margin:7px 0 3px}
+#skin .skSignalTrack i{display:block;height:100%;border-radius:8px;background:linear-gradient(90deg,#ff4ac2,#ff9adf)}
+#skin .skSignalMetric b{font:600 19px system-ui,sans-serif}
+#skin .skReadNote{padding:12px 13px;border:1px solid #8a725b;border-radius:13px;background:#ffffff08;margin:12px 0}
+#skin .skReadNote>b{display:block;color:var(--gold);font-size:14px;margin-bottom:5px}
+#skin .skReadNote p{font-size:12px;line-height:1.45;margin:6px 0;color:var(--ink)}
+#skin .skResultGuide{border-color:#9c8063}
+#skin .skModelDetails{margin-top:12px}
+
+#skin .skOverlayToggle{display:block;width:100%;margin:7px 0 9px;padding:9px 12px;border:1px solid #ff54c877;border-radius:10px;background:#301c2c;color:#ffe9f7;font-size:12px}

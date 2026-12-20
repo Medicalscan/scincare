@@ -1,20 +1,20 @@
-const CACHE_NAME = "beauty-dualdevice-pwa-v33-3-ios-model-import";
+const CACHE_NAME = "beauty-dualdevice-pwa-v33-4-readable-skin-ai";
 const CORE_ASSETS = [
-  "./skin.js?v=33.3",
-  "./skin-vision.js?v=33.3",
+  "./skin.js?v=33.4",
+  "./skin-vision.js?v=33.4",
   "./model/tiny_face_detector_model-weights_manifest.json",
   "./model/tiny_face_detector_model.bin",
   "./model/face-api.js",
   "./model/face_landmark_68_tiny_model.bin",
   "./model/face_landmark_68_tiny_model-weights_manifest.json",
 
-  './skin-ai.js?v=33.3',
+  './skin-ai.js?v=33.4',
   './',
   './index.html',
-  './styles.css?v=33.3',
-  './app.js?v=33.3',
-  './media.js?v=33.3',
-  './manifest.webmanifest?v=33.3',
+  './styles.css?v=33.4',
+  './app.js?v=33.4',
+  './media.js?v=33.4',
+  './manifest.webmanifest?v=33.4',
   './icon-192.png',
   './icon-512.png',
   './assets/clean-cotton-1.jpg',

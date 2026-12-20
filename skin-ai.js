@@ -295,15 +295,46 @@
     out.height = SIZE;
     const ctx = out.getContext('2d');
     const image = ctx.createImageData(SIZE, SIZE);
-    for (let i = 0; i < probabilities.length; i++) {
-      const p = probabilities[i];
-      if (faceMask[i] && p >= THRESHOLD) {
-        image.data[i * 4] = 224;
-        image.data[i * 4 + 1] = 133;
-        image.data[i * 4 + 2] = 103;
-        image.data[i * 4 + 3] = Math.round(65 + 150 * Math.min(1, (p - THRESHOLD) * 2));
+    const marked = new Uint8Array(SIZE * SIZE);
+
+    // First build a binary mask. The overlay uses saturated fuchsia rather than
+    // a muted skin-like peach, so it remains visible on both light and dark skin.
+    for (let i = 0; i < marked.length; i++) {
+      marked[i] = faceMask[i] && probabilities[i] >= THRESHOLD ? 1 : 0;
+    }
+
+    for (let y = 1; y < SIZE - 1; y++) {
+      for (let x = 1; x < SIZE - 1; x++) {
+        const i = y * SIZE + x;
+        const at = i * 4;
+        const isMarked = marked[i] === 1;
+        const nearMarked = marked[i - 1] || marked[i + 1] || marked[i - SIZE] || marked[i + SIZE];
+        const boundary = isMarked && (!marked[i - 1] || !marked[i + 1] || !marked[i - SIZE] || !marked[i + SIZE]);
+
+        if (isMarked) {
+          if (boundary) {
+            // Bright inner contour: makes even thin/fragmented detections easy to see.
+            image.data[at] = 255;
+            image.data[at + 1] = 255;
+            image.data[at + 2] = 255;
+            image.data[at + 3] = 250;
+          } else {
+            const strength = Math.min(1, Math.max(0, (probabilities[i] - THRESHOLD) * 2));
+            image.data[at] = 255;
+            image.data[at + 1] = 0;
+            image.data[at + 2] = 170;
+            image.data[at + 3] = Math.round(205 + 45 * strength);
+          }
+        } else if (faceMask[i] && nearMarked) {
+          // Dark outer contour gives the bright mask a clear edge against highlights.
+          image.data[at] = 45;
+          image.data[at + 1] = 12;
+          image.data[at + 2] = 38;
+          image.data[at + 3] = 230;
+        }
       }
     }
+
     ctx.putImageData(image, 0, 0);
     const scaled = document.createElement('canvas');
     scaled.width = canvas.width;
