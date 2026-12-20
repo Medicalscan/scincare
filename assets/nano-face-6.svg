@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="430" viewBox="0 0 480 430" role="img" aria-label="Шаг 6: Вверх по боковым поверхностям шеи">
+ <defs><marker id="ar" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M1 1 L11 6 L1 11" fill="none" stroke="#118651" stroke-width="2"/></marker></defs>
+ <rect x="5" y="5" width="470" height="420" rx="24" fill="#fffefa" stroke="#e1d6c8"/>
+ <text x="28" y="47" font-family="Arial,sans-serif" font-size="25" font-weight="bold" fill="#25231e">Шаг 6</text>
+ <text x="28" y="407" font-family="Arial,sans-serif" font-size="14" fill="#635c51">ReadySkin nanoSkin · схема по инструкции, с. 26</text>
+ <g transform="translate(0 22)"><g fill="none" stroke="#2c2b29" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+<path d="M190 50 Q240 68 290 50 M206 65 Q240 83 274 65"/>
+<path d="M195 76 Q199 109 186 140 Q181 158 160 171 L115 224 L95 285 M285 76 Q281 109 294 140 Q299 158 320 171 L365 224 L385 285"/>
+<path d="M190 140 Q240 190 290 140 M205 160 L205 325 M275 160 L275 325"/>
+</g></g>
+ <g transform="translate(0 22)" fill="none" stroke="#118651" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#ar)"><path d="M201 286 C191 261 187 239 194 214"/><path d="M279 286 C289 261 293 239 286 214"/></g>
+ </svg>
