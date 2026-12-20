@@ -132,6 +132,10 @@ dialog{color:var(--ink)}.app-dialog{width:min(620px,calc(100vw - 18px));max-widt
 #skin .skZoneRow span{color:var(--muted);text-align:right;line-height:1.35}
 
 
+
+/* iOS Safari: keep file inputs programmatically clickable without display:none. */
+#skin .skModelFileInput{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;clip-path:inset(50%)!important;white-space:nowrap!important;border:0!important}
+
 /* v33 · experimental local wrinkle segmentation model */
 #skin .skModelPanel{margin:18px 0;padding:13px;border:1px solid #8a725b;border-radius:16px;background:linear-gradient(145deg,#2c2119,#1c1712)}
 #skin .skModelPanel h3{margin:2px 0 7px}
