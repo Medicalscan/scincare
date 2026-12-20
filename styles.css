@@ -85,3 +85,48 @@ dialog{color:var(--ink)}.app-dialog{width:min(620px,calc(100vw - 18px));max-widt
 .skIntro svg{width:116px;display:block;margin:auto}.skIntro strong{display:block;font:22px Georgia;margin-top:12px}
 #skin .skWide{width:100%;margin:6px 0}
 @media(max-width:370px){#skPick,.skPair{grid-template-columns:1fr}#skinStart{gap:9px;padding:10px}}
+
+/* v30 · расширенный локальный анализ кожи */
+#skin .skProfile{margin:18px 0;padding:13px;border:1px solid #6f5b48;border-radius:16px;background:#ffffff06}
+#skin .skProfile summary{cursor:pointer;color:var(--gold);font-weight:650;line-height:1.4;padding:3px 0 8px}
+#skin .skField{display:block;margin:12px 0;color:var(--muted);font-size:14px}
+#skin .skField select{display:block;margin:7px 0 0;width:100%;min-height:44px;background:#29211b;color:var(--ink)}
+#skin .skProfile fieldset{margin:12px 0;padding:10px;border:1px solid #594838;border-radius:12px}
+#skin .skProfile legend{padding:0 6px;color:var(--muted);font-size:13px}
+#skin .skCheck{display:flex;align-items:flex-start;gap:9px;padding:8px 0;color:var(--ink);font-size:13px;line-height:1.35}
+#skin .skCheck input{accent-color:var(--champ);width:18px;height:18px;flex:0 0 18px;margin:0}
+#skin .skFeatureList{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+#skin .skFeatureList div,#skin .skMetric{padding:11px;border:1px solid #ffffff12;border-radius:13px;background:#ffffff07}
+#skin .skFeatureList b{display:block;color:var(--gold);font-size:14px;margin-bottom:4px}
+#skin .skFeatureList span{display:block;color:var(--muted);font-size:12px;line-height:1.4}
+#skin .skMetricGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+#skin .skMetric span{display:block;color:var(--muted);font-size:12px;line-height:1.35;min-height:31px}
+#skin .skMetric b{display:block;color:var(--ink);font:22px Georgia,serif;margin:6px 0}
+#skin .skMetric small{display:block;color:var(--muted);font-size:11px;line-height:1.35}
+#skin .skNotice{padding:11px 12px;border-radius:12px;background:#a77b4720;color:#e8c69f;font-size:13px;line-height:1.45;margin:10px 0}
+#skin .skRecommendations{margin:16px 0}
+#skin .skRecommendations article{padding:11px 12px;margin:8px 0;border:1px solid #ffffff12;border-radius:13px;background:#ffffff06}
+#skin .skRecommendations article b{color:var(--gold);font-size:14px}
+#skin .skRecommendations article p{margin:5px 0 0;color:var(--ink);font-size:13px;line-height:1.45}
+#skin .skWide{display:block;width:100%;margin:8px 0}
+@media(max-width:370px){#skin .skFeatureList,#skin .skMetricGrid{grid-template-columns:1fr}}
+
+
+/* v31 · longitudinal comparisons and local visual-marker scan */
+#skin .skTimeline{margin:20px 0 10px;padding-top:4px}
+#skin .skTimelineGrid{display:grid;grid-template-columns:1fr;gap:9px}
+#skin .skTimelineCard{padding:12px;border:1px solid #ffffff18;border-radius:14px;background:#ffffff07}
+#skin .skTimelineTop{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#skin .skTimelineTop b{font:18px Georgia,serif;color:var(--ink)}
+#skin .skTimelineTop span{font-size:11px;color:var(--muted);text-align:right}
+#skin .skTimelineCard p{font-size:12px;color:var(--muted);line-height:1.4;margin:8px 0}
+#skin .skTimelineCard ul{list-style:none;padding:0;margin:8px 0}
+#skin .skTimelineCard li{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-top:1px solid #ffffff10;font-size:12px;color:var(--muted)}
+#skin .skTimelineCard li b{color:var(--ink);font-weight:600;white-space:nowrap}
+#skin .skTimelineOpen{width:100%;margin-top:7px;background:#3a2d22;color:var(--gold)}
+
+#skin .skZoneList{border:1px solid #ffffff12;border-radius:12px;overflow:hidden;margin:8px 0}
+#skin .skZoneRow{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:9px 10px;border-bottom:1px solid #ffffff10;font-size:12px}
+#skin .skZoneRow:last-child{border-bottom:0}
+#skin .skZoneRow b{color:var(--ink);white-space:nowrap}
+#skin .skZoneRow span{color:var(--muted);text-align:right;line-height:1.35}
