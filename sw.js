@@ -1,7 +1,7 @@
-const CACHE_NAME = "beauty-dualdevice-pwa-v31-skin-timeline";
+const CACHE_NAME = "beauty-dualdevice-pwa-v32-webgpu-skin";
 const CORE_ASSETS = [
-  "./skin.js?v=31",
-  "./skin-vision.js?v=31",
+  "./skin.js?v=32",
+  "./skin-vision.js?v=32",
   "./model/tiny_face_detector_model-weights_manifest.json",
   "./model/tiny_face_detector_model.bin",
   "./model/face-api.js",
@@ -10,10 +10,10 @@ const CORE_ASSETS = [
 
   './',
   './index.html',
-  './styles.css?v=31',
-  './app.js?v=31',
-  './media.js?v=31',
-  './manifest.webmanifest?v=31',
+  './styles.css?v=32',
+  './app.js?v=32',
+  './media.js?v=32',
+  './manifest.webmanifest?v=32',
   './icon-192.png',
   './icon-512.png',
   './assets/clean-cotton-1.jpg',

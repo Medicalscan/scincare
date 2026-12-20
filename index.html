@@ -8,9 +8,9 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Мой уход">
   <meta name="description" content="Персональный планировщик ухода с выбором Panasonic EH-SR90 или ReadySkin nanoSkin">
-  <link rel="manifest" href="./manifest.webmanifest?v=31">
+  <link rel="manifest" href="./manifest.webmanifest?v=32">
   <link rel="apple-touch-icon" href="./icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=31">
+  <link rel="stylesheet" href="./styles.css?v=32">
   <title>Мой уход · Panasonic и ReadySkin</title>
 </head>
 <body>
@@ -28,7 +28,7 @@
       </div>
       <div class="week-strip" id="weekStrip" aria-label="Дни недели"></div>
 
-      <button id="skinStart"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M7 21V10Q7 7 11 7H21M43 7H54Q57 7 57 11V21M57 43V54Q57 57 53 57H43M21 57H11Q7 57 7 54V43"/><ellipse cx="32" cy="31" rx="16" ry="21"/><path d="M21 28q4 3 8 0m6 0q4 3 8 0M32 30l-2 6h3m-6 6q5 3 10 0M10 33h44" /></svg><span><b>Анализ кожи</b><small>Локальный ИИ · Фотодневник</small></span><i>›</i></button>
+      <button id="skinStart"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M7 21V10Q7 7 11 7H21M43 7H54Q57 7 57 11V21M57 43V54Q57 57 53 57H43M21 57H11Q7 57 7 54V43"/><ellipse cx="32" cy="31" rx="16" ry="21"/><path d="M21 28q4 3 8 0m6 0q4 3 8 0M32 30l-2 6h3m-6 6q5 3 10 0M10 33h44" /></svg><span><b>Анализ кожи</b><small>Локальный анализ · WebGPU · Фотодневник</small></span><i>›</i></button>
       <div id="todayDetails" class="today-details">
         <article class="today-card">
           <div class="today-card-top"><span class="eyebrow">ПЛАН НА ВЫБРАННЫЙ ДЕНЬ</span><span class="status-pill" id="todayStatus">Запланировано</span></div>
@@ -199,8 +199,8 @@
   </dialog>
 
   <div class="toast" id="toast" role="status"></div>
-  <script src="./media.js?v=31"></script>
-  <script src="./app.js?v=31"></script>
+  <script src="./media.js?v=32"></script>
+  <script src="./app.js?v=32"></script>
 <dialog id="skin" class="app-dialog" aria-label="Анализ кожи">
 <div class="skHead"><b>Анализ кожи</b><button aria-label="Закрыть" id="skClose">×</button></div>
 <section id="skView"></section>
@@ -209,5 +209,5 @@
 <input hidden id="skFile" type="file" accept="image/*"><input hidden id="skShot" type="file" accept="image/*" capture="user">
 <p class="skFine">Фото обрабатываются на устройстве. После сохранения снимки доступны только в этом браузере. При очистке данных сайта дневник удалится.</p>
 <div id="skHistory"></div></dialog>
-<script src="./skin-vision.js?v=31"></script><script src="./skin.js?v=31"></script></body>
+<script src="./skin-vision.js?v=32"></script><script src="./skin.js?v=32"></script></body>
 </html>

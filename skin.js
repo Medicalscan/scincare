@@ -11,7 +11,7 @@ const GOALS=[
  ['texture','Рельеф и визуальная текстура кожи']
 ];
 const DEFAULT_PROFILE={skinType:'unknown',sensitivity:'unknown',goals:[]};
-let rows=[],db,net,session=0,profile=readProfile();
+let rows=[],db,net,session=0,profile=readProfile(),faceBackend='unknown';
 const date=r=>new Date(r.id).toLocaleString('ru-RU',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
 function readProfile(){try{const p=JSON.parse(localStorage.getItem(PROFILE_KEY)||'{}');return {skinType:['unknown','normal','combination','dry','oily'].includes(p.skinType)?p.skinType:'unknown',sensitivity:['unknown','low','high'].includes(p.sensitivity)?p.sensitivity:'unknown',goals:Array.isArray(p.goals)?p.goals.filter(x=>GOALS.some(g=>g[0]===x)):[]};}catch{return {...DEFAULT_PROFILE};}}
 function saveProfile(){
@@ -26,7 +26,9 @@ async function database(op,arg){
 function loadAI(){
  if(!net)net=(async()=>{
   if(!window.faceapi)await new Promise((ok,no)=>{const s=document.createElement('script');s.src='./model/face-api.js';s.onload=ok;s.onerror=no;document.head.append(s)});
-  const f=window.faceapi;await f.tf.setBackend('cpu');await f.tf.ready();
+  const f=window.faceapi;
+  try{const ready=await f.tf.setBackend('webgl');if(!ready)throw new Error('WebGL backend unavailable');}catch{await f.tf.setBackend('cpu');}
+  await f.tf.ready();faceBackend=f.tf.getBackend?f.tf.getBackend():'unknown';
   await Promise.all([f.nets.tinyFaceDetector.loadFromUri('./model'),f.nets.faceLandmark68TinyNet.loadFromUri('./model')]);return f;
  })().catch(e=>{net=null;throw e});
  return net;
@@ -35,7 +37,10 @@ const ZONES={
  forehead:[160,105,160,42],
  underLeft:[125,197,72,27],underRight:[283,197,72,27],
  cheekLeft:[94,239,88,66],cheekRight:[298,239,88,66],
- nose:[205,238,70,58],chin:[185,350,110,38]
+ nose:[205,238,70,58],chin:[185,350,110,38],
+ crowFeetLeft:[94,132,52,76],crowFeetRight:[334,132,52,76],
+ glabella:[204,178,72,42],
+ nasolabialLeft:[124,238,48,70],nasolabialRight:[308,238,48,70]
 };
 function fail(msg){throw Object.assign(new Error(msg),{friendly:true});}
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
@@ -97,7 +102,8 @@ async function scan(file){
  };
  const under=blend(regions.underLeft,regions.underRight,'meanL');
  const global=regionStats(ctx,[90,90,300,330]);
- const skinFeatures=window.SkinVision?window.SkinVision.analyse(ctx,ZONES):null;
+ const skinFeatures=window.SkinVision?await window.SkinVision.analyse(ctx,ZONES):null;
+ if(skinFeatures)skinFeatures.faceDetectorBackend=faceBackend;
  const warnings=[];
  if(global.meanL<34||global.meanL>88||global.clipped>.08)warnings.push('Экспозиция далека от подходящей: повтори снимок при мягком равномерном свете.');
  if(Math.abs(cheekL.meanL-cheekR.meanL)>9)warnings.push('Освещение щёк заметно различается слева и справа. Сравнение тона будет менее надёжным.');
@@ -115,7 +121,7 @@ async function scan(file){
   photoQuality:{brightness:global.meanL,sharpness:global.microContrast,clipped:global.clipped,faceScale:d/Math.min(src.width,src.height),sourceAspect:src.width/src.height},
  skinFeatures
  };
- return {id:Date.now(),photo:canvas.toDataURL('image/jpeg',.91),warnings,metrics,regions,analysisVersion:3,profileAtScan:JSON.parse(JSON.stringify(profile))};
+ return {id:Date.now(),photo:canvas.toDataURL('image/jpeg',.91),warnings,metrics,regions,analysisVersion:4,profileAtScan:JSON.parse(JSON.stringify(profile))};
 }
 function metricValue(r,key){
  if(r.metrics&&!Array.isArray(r.metrics)&&Number.isFinite(r.metrics[key]))return r.metrics[key];
@@ -154,7 +160,7 @@ function timelineBaseline(current,horizon){
  return {target,record:candidates[0]?.record||null,distance:candidates[0]?.distance??null};
 }
 function timelineSignalDelta(current,baseline,key){
- const get=r=>key==='redContrastPct'?r.metrics.skinFeatures?.redContrastPct:key==='darkContrastPct'?r.metrics.skinFeatures?.darkContrastPct:key==='lineTexturePct'?r.metrics.skinFeatures?.lineTexturePct:r.metrics[key];
+ const get=r=>key==='toneVariation'?r.metrics[key]:r.metrics.skinFeatures?.[key];
  const a=get(current),b=get(baseline);return Number.isFinite(a)&&Number.isFinite(b)?a-b:null;
 }
 function timelineMarkup(){
@@ -165,7 +171,7 @@ function timelineMarkup(){
   if(!base)return `<article class="skTimelineCard"><div class="skTimelineTop"><b>${h.label}</b><span>Нет снимка</span></div><p>Нужен снимок примерно ${target.toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'})} (допуск ±${h.windowDays} дн.).</p></article>`;
   const comparable=qualityComparable(current,base),off=Math.round((base.id-target.getTime())/86400000);
   if(!comparable)return `<article class="skTimelineCard"><div class="skTimelineTop"><b>${h.label}</b><span>Сравнение ограничено</span></div><p>Найден снимок ${date(base)}, но свет, резкость или масштаб лица отличаются. Количественные изменения не показываются.</p><button type="button" class="skTimelineOpen" data-snapshot="${base.id}">Открыть фотографии</button></article>`;
-  const defs=[['toneVariation','Неоднородность тона','ед.'],['redContrastPct','Красно-цветовой контраст','% пикселей'],['darkContrastPct','Тёмный локальный контраст','% пикселей'],['lineTexturePct','Линейная микротекстура','% пикселей']];
+  const defs=[['toneVariation','Неоднородность тона','ед.'],['crowFeetLinePct','Линейные структуры у глаз','% пикселей'],['foreheadLinePct','Линейные структуры на лбу','% пикселей'],['cheekTextureEdgePct','Текстурные края щёк','% пикселей']];
   const values=defs.map(([key,label,unit])=>{const delta=timelineSignalDelta(current,base,key);if(delta===null)return '';return `<li><span>${label}</span><b>${delta>0?'+':''}${delta.toFixed(2)} ${unit}</b></li>`;}).join('');
   return `<article class="skTimelineCard"><div class="skTimelineTop"><b>${h.label}</b><span>Сопоставимость пройдена</span></div><p>Базовый снимок: ${date(base)}${off?` · отклонение от срока ${off>0?'+':''}${off} дн.`:''}</p><ul>${values||'<li>Нет общих измерений.</li>'}</ul><button type="button" class="skTimelineOpen" data-snapshot="${base.id}">Посмотреть сравнение</button></article>`;
  }).join('');
@@ -182,7 +188,7 @@ function home(){
  page(`<div class="skIntro"><svg viewBox="0 0 140 144" fill="none" stroke="#dfbd99" stroke-width="1.7" stroke-linecap="round"><path d="M8 36V14H31M109 14H132V36M8 108V130H31M109 130H132V108"/><path d="M70 10C21 10 20 61 34 100Q51 133 70 134Q89 133 106 100C120 61 119 10 70 10Z"/><path d="M40 57q10-6 21 0m18 0q11-6 21 0M41 66q10 8 20 0m18 0q10 8 20 0M70 70l-4 17 7 1m-15 16q12 7 24 0"/><path d="M17 79h106" stroke-dasharray="2 5"/><g fill="#e1c4a4"><circle cx="41" cy="79" r="3"/><circle cx="99" cy="79" r="3"/></g></svg><strong>Снимок анфас</strong></div>
  <p>Посмотри прямо в камеру, расслабь лицо. Сними очки и отключи фильтры. Для сравнения используй одинаковое расстояние, мягкий свет и одинаковое выражение лица.</p>
  ${profileMarkup()}
- <h3>Что анализирует приложение</h3><div class="skFeatureList"><div><b>Тон и цвет</b><span>Неоднородность яркости и цветовой компонент на выбранных участках.</span></div><div><b>Текстура фото</b><span>Локальный микроконтраст — не измерение пор или глубины морщин.</span></div><div><b>Область под глазами</b><span>Разница яркости относительно щёк, чувствительная к теням и свету.</span></div><div><b>Визуальные маркеры</b><span>Локальные цветовые контрасты, пятнообразные сигналы и линейная микротекстура.</span></div><div><b>Динамика</b><span>Сравнение на горизонтах 1, 3 и 6 месяцев при сходном освещении и масштабе лица.</span></div></div>
+ <h3>Что анализирует приложение</h3><div class="skFeatureList"><div><b>Микролинии и морщинки</b><span>Кандидаты тонких линейных структур на нескольких масштабах.</span></div><div><b>Гусиные лапки</b><span>Отдельные зоны слева и справа от внешних уголков глаз.</span></div><div><b>Тон лица</b><span>Неоднородность яркости и цветовые различия на щеках и лбу.</span></div><div><b>Текстура</b><span>Локальные границы и микрорельеф на участках щёк.</span></div><div><b>Зоны лица</b><span>Лоб, межбровье, область глаз, носогубные участки и подбородок.</span></div><div><b>Динамика</b><span>Сравнение снимков через 1, 3 и 6 месяцев при сходных условиях.</span></div></div>
  <p class="skFine">Тип кожи и задачи указываются тобой, а не угадываются по фотографии. Фото не позволяет достоверно измерить увлажнённость, жирность, эластичность, глубину морщин, коллаген или размер пор. Это не медицинская диагностика.</p>
  ${timelineMarkup()}`);
  bindProfile();bindTimeline();
@@ -194,7 +200,7 @@ function buildRecommendations(r,t){
  else if(skin==='combination')out.push(['Базовый уход','Используй мягкое очищение и лёгкий увлажняющий крем; на более сухие участки можно наносить дополнительный слой.']);
  else if(skin==='normal')out.push(['Базовый уход','Сохраняй простую регулярную схему: мягкое очищение, увлажнение и ежедневная защита от солнца.']);
  else out.push(['Базовый уход','Начни с простой базовой схемы: мягкое очищение, подходящий увлажняющий крем и ежедневная защита от солнца.']);
- if(goals.includes('lines'))out.push(['Мелкие морщины','Главная ежедневная мера — солнцезащита широкого спектра SPF 30 или выше. Увлажняющий крем может временно сделать мелкие линии менее заметными. Фото не измеряет глубину морщин.']);
+ if(goals.includes('lines')){out.push(['Мелкие морщины','Главная ежедневная мера — солнцезащита широкого спектра SPF 30 или выше. Увлажняющий крем может временно сделать мелкие линии менее заметными. Фото не измеряет глубину морщин.']);const f=r.metrics?.skinFeatures;if(f&&Number.isFinite(f.crowFeetLinePct))out.push(['Область гусиных лапок',`В боковых зонах вокруг глаз найдено ${f.crowFeetLinePct.toFixed(2)}% пикселей с линейным откликом. Это повод внимательно сравнивать одинаково снятые фото, а не доказательство выраженности морщин. Не наноси активные средства близко к глазам, если это не разрешено инструкцией производителя.`]);}
  if(goals.includes('hydration'))out.push(['Сухость и стянутость','Оценивай этот пункт по ощущениям, а не по фото. После мягкого очищения наноси увлажняющий крем; при стойком шелушении или жжении сократи число активных средств.']);
  if(goals.includes('tone'))out.push(['Неравномерный тон','Ежедневно используй SPF 30+ и избегай намеренного загара. Не добавляй сразу несколько осветляющих активов; новые средства вводи по одному и прекращай при раздражении.']);
  if(goals.includes('redness'))out.push(['Покраснение и реактивность','Предпочитай средства без отдушек и простую формулу. Избегай скрабов и агрессивного сочетания активов. Стойкое покраснение, боль или воспаление стоит обсудить с дерматологом.']);
@@ -217,13 +223,21 @@ function qualityComparable(a,b){
  return true;
 }
 function renderVisionSignals(r,t){
- const f=r.metrics?.skinFeatures;if(!f)return `<section class="skRecommendations"><h3>Локальные визуальные маркеры</h3><p class="skFine">Для этого снимка доступен только предыдущий формат анализа.</p></section>`;
- const defs=[['redContrastPct','Красно-цветовой контраст','Доля пикселей с локальным красно-цветовым сдвигом'],['darkContrastPct','Тёмный локальный контраст','Доля пикселей темнее локального окружения'],['brightContrastPct','Светлый локальный контраст','Доля пикселей светлее локального окружения'],['lineTexturePct','Линейная микротекстура','Доля пикселей с выраженным локальным краем']];
+ const f=r.metrics?.skinFeatures;if(!f)return `<section class="skRecommendations"><h3>Локальный анализ линейных структур</h3><p class="skFine">Для этого снимка доступен только предыдущий формат анализа.</p></section>`;
  const old=t?.metrics?.skinFeatures;
- const cards=defs.map(([key,title,desc])=>{const v=f[key];if(!Number.isFinite(v))return '';const prev=old?.[key],delta=Number.isFinite(prev)&&qualityComparable(r,t)?` · ${v-prev>0?'+':''}${(v-prev).toFixed(2)} п.п.`:'';return metricCard(title,v.toFixed(2)+'%'+delta,desc);}).join('');
- const zoneNames={forehead:'Лоб',cheekLeft:'Левая щека',cheekRight:'Правая щека',chin:'Подбородок'};
- const zoneRows=Object.entries(f.regions||{}).map(([name,z])=>`<div class="skZoneRow"><b>${zoneNames[name]||name}</b><span>цвет ${z.redContrastPct.toFixed(1)}% · тёмные ${z.darkContrastPct.toFixed(1)}% · линии ${z.lineTexturePct.toFixed(1)}%</span></div>`).join('');
- return `<section class="skRecommendations"><h3>Локальные визуальные маркеры</h3><p class="skFine">Это компьютерный анализ контрастных пикселей в зонах лба, щёк и подбородка. Он не распознаёт акне, розацеа или пигментные пятна как диагноз и может отмечать веснушки, тени, волосы и артефакты камеры.</p><div class="skMetricGrid">${cards}</div><h3>Распределение по зонам</h3><div class="skZoneList">${zoneRows}</div><p class="skFine">${f.sampledPixels||0} точек выборки · алгоритм ${f.version||'локальный'}. ${f.interpretation||''}</p></section>`;
+ const delta=(key)=>{const a=f[key],b=old?.[key];return Number.isFinite(a)&&Number.isFinite(b)&&qualityComparable(r,t)?` · ${a-b>0?'+':''}${(a-b).toFixed(2)} п.п.`:'';};
+ const defs=[
+  ['crowFeetLinePct','Область гусиных лапок','Средний сигнал двух боковых зон вокруг глаз'],
+  ['foreheadLinePct','Лоб','Линейные структуры в зоне лба'],
+  ['glabellaLinePct','Межбровье','Линейные структуры между бровями'],
+  ['nasolabialLinePct','Носогубные зоны','Линейные структуры по обеим сторонам'],
+  ['cheekTextureEdgePct','Текстурные края щёк','Локальная выраженность границ и рельефных переходов']
+ ];
+ const cards=defs.map(([key,title,desc])=>{const v=f[key];if(!Number.isFinite(v))return '';return metricCard(title,v.toFixed(2)+'%'+delta(key),desc);}).join('');
+ const zoneNames={forehead:'Лоб',underLeft:'Под левым глазом',underRight:'Под правым глазом',cheekLeft:'Левая щека',cheekRight:'Правая щека',nose:'Нос',chin:'Подбородок',crowFeetLeft:'Гусиная лапка · слева',crowFeetRight:'Гусиная лапка · справа',glabella:'Межбровье',nasolabialLeft:'Носогубная зона · слева',nasolabialRight:'Носогубная зона · справа'};
+ const zoneRows=Object.entries(f.regions||{}).map(([name,z])=>`<div class="skZoneRow"><b>${zoneNames[name]||name}</b><span>микролинии ${Number(z.microLinePct||0).toFixed(2)}% · линии ${Number(z.fineLinePct||0).toFixed(2)}% · текстура ${Number(z.edgeDensityPct||0).toFixed(2)}%</span></div>`).join('');
+ const engine=f.backend==='webgpu'?'WebGPU · вычисления на GPU':`Резервный режим CPU${f.faceDetectorBackend==='webgl'?' · распознавание лица на WebGL':''}`;
+ return `<section class="skRecommendations"><h3>Морщины, микролинии и текстура</h3><p class="skFine">Алгоритм выделяет пиксельные структуры, похожие на тонкие тёмные линии, отдельно в зоне гусиных лапок, лба, межбровья и носогубных участков. Это предварительные кандидаты, а не окончательное распознавание морщин: сходный сигнал могут давать поры, волосы, тени, складки и шум камеры.</p><div class="skMetricGrid">${cards}</div><h3>Карта зон лица</h3><div class="skZoneList">${zoneRows}</div><p class="skFine">${engine} · ${f.sampledPixels||0} точек · ${f.processingMs||0} мс. Версия ${f.version||'локальная'}. Снимок и вычисления остаются на устройстве.</p><p class="skFine">${f.interpretation||''}</p></section>`;
 }
 function renderRec(r,t){
  const recs=buildRecommendations(r,t);
@@ -231,11 +245,11 @@ function renderRec(r,t){
 }
 function metricCard(title,value,sub){return `<div class="skMetric"><span>${title}</span><b>${value}</b><small>${sub}</small></div>`;}
 const METRIC_DEFS=[
- ['toneVariation','Неоднородность тона','Разброс яркости между зонами, условные единицы'],
- ['cheekColorA','Цветовой компонент щёк','Координата Lab a*; зависит от света и оттенка кожи'],
- ['microContrast','Микроконтраст','Характеристика деталей кадра, не глубина морщин'],
- ['underEyeDifference','Разница под глазами','Яркость щёк минус яркость под глазами'],
- ['cheekAsymmetry','Асимметрия яркости','Разница между левой и правой щекой']
+ ['toneVariation','Неоднородность тона','Разброс яркости между участками щёк; условные единицы'],
+ ['cheekColorA','Цветовой тон щёк','Компонент Lab a*; чувствителен к освещению и оттенку кожи'],
+ ['microContrast','Текстурный микроконтраст','Технический показатель деталей изображения, не глубина морщин'],
+ ['underEyeDifference','Контраст под глазами','Разница яркости щёк и области под глазами'],
+ ['cheekAsymmetry','Асимметрия тона','Разница между левой и правой щекой']
 ];
 function renderMetrics(r,t){
  if(!r.metrics||Array.isArray(r.metrics))return metricCard('Формат анализа','v29','Для новых снимков доступны расширенные показатели.');
@@ -254,7 +268,7 @@ function result(r,saved,initialComparisonId=null){
  ${others.length?`<label class="skField">Сравнить с фото<select id="skOther"><option value="">Выбери дату</option>${others.map(t=>'<option value="'+t.id+'">'+date(t)+'</option>').join('')}</select></label><div hidden id="skSlider"><small>Слева — выбранное фото, справа — открытое</small><input type="range" min="0" max="100" value="50" aria-label="Граница сравнения" id="skRange"></div>`:''}
  <div id="skWarn" class="skNotice"></div>
  <h3>Наблюдения по фотографии</h3><div class="skMetricGrid" id="skMetrics">${renderMetrics(r,null)}</div>
- <p class="skFine">Числа — технические характеристики фотографии, а не медицинские нормы или оценка здоровья кожи. Их нельзя напрямую сравнивать между разными камерами, освещением, макияжем и расстоянием. Размер пор, уровень себума, влажность, эластичность и глубину морщин обычное фото не измеряет.</p>
+ <p class="skFine">Показатели тона и текстуры описывают фотографию. Кандидаты линейных структур помогают искать тонкие линии, включая область гусиных лапок, но пока не измеряют клиническую глубину морщин и не отличают каждую морщинку от пор, волос или тени. Для сравнения используй одинаковую камеру, свет, расстояние и выражение лица.</p>
  <div id="skVisionSignals"></div>
  <div id="skPersonal"></div>
  <div class="skPair"><button class="skGold" id="skKeep">${saved?'Удалить фото':'Сохранить'}</button><button id="skBack">${saved?'Назад':'Отменить'}</button></div><p role="status" id="skInfo"></p>`);
